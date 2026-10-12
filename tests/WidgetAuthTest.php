@@ -1,0 +1,81 @@
+<?php
+
+namespace NothingToDo\HubClient\Tests;
+
+use App\Models\User;
+use Illuminate\Support\Facades\Route;
+
+/** The `hub` middleware in front of widget endpoints (widgets.md §5). */
+class WidgetAuthTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Route::middleware('hub')->get('/api/hub/widgets/whoami', fn () => ['user' => auth()->user()->email]);
+    }
+
+    public function test_level_three_jwt_resolves_the_user_by_sub(): void
+    {
+        $this->fakeHubKeys();
+        User::factory()->create(['email' => 'robin@example.test', 'hub_sub' => '42']);
+
+        $this->withToken($this->hubJwt())->getJson('/api/hub/widgets/whoami')
+            ->assertOk()
+            ->assertJson(['user' => 'robin@example.test']);
+    }
+
+    public function test_jwt_checks(): void
+    {
+        $this->fakeHubKeys();
+        User::factory()->create(['hub_sub' => '42']);
+
+        $cases = [
+            'other app' => $this->hubJwt(['aud' => 'nothing-to-do']),
+            'other issuer' => $this->hubJwt(['iss' => 'https://evil.example.test']),
+            'expired' => $this->hubJwt(['exp' => time() - 120, 'iat' => time() - 180]),
+            'no widgets scope' => $this->hubJwt(['scope' => 'openid']),
+        ];
+
+        foreach ($cases as $name => $token) {
+            $this->withToken($token)->getJson('/api/hub/widgets/whoami')->assertUnauthorized();
+        }
+
+        // Signed with a different key under the right kid.
+        $valid = $this->hubJwt();
+        $this->fakeHubKeys();
+        cache()->flush();
+        $this->withToken($valid)->getJson('/api/hub/widgets/whoami')->assertUnauthorized();
+    }
+
+    public function test_unknown_hub_account_gets_a_clear_403(): void
+    {
+        $this->fakeHubKeys();
+
+        $this->withToken($this->hubJwt(['sub' => '999']))->getJson('/api/hub/widgets/whoami')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Dieses Hub-Konto ist hier noch nicht verknüpft. Melde dich einmal mit nothing-to-do an.');
+    }
+
+    public function test_a_rotated_key_is_picked_up(): void
+    {
+        $this->fakeHubKeys('old-key');
+        User::factory()->create(['hub_sub' => '42']);
+        $this->withToken($this->hubJwt())->getJson('/api/hub/widgets/whoami')->assertOk();
+
+        // The hub rotates its key; the cached JWKS doesn't know the new kid yet.
+        $this->fakeHubKeys('new-key');
+        $this->withToken($this->hubJwt())->getJson('/api/hub/widgets/whoami')->assertOk();
+    }
+
+    public function test_level_two_api_token_is_the_single_user(): void
+    {
+        User::factory()->create(['email' => 'owner@example.test']);
+
+        $this->withToken('ntd_api_level-two-token-1234567890')->getJson('/api/hub/widgets/whoami')
+            ->assertOk()->assertJson(['user' => 'owner@example.test']);
+
+        $this->withToken('wrong')->getJson('/api/hub/widgets/whoami')->assertUnauthorized();
+        $this->getJson('/api/hub/widgets/whoami')->assertUnauthorized();
+    }
+}
