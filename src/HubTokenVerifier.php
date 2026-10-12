@@ -30,8 +30,17 @@ class HubTokenVerifier
             $claims = $this->decode($jwt, $this->keys(fresh: true));
         }
 
-        if (($claims['iss'] ?? null) !== rtrim(Hub::url(), '/')) {
-            throw new UnexpectedValueException('Token was not issued by this hub.');
+        $expectedIssuer = rtrim(Hub::url(), '/');
+        if (($claims['iss'] ?? null) !== $expectedIssuer) {
+            // The token is signed by the hub's key at this point, so its issuer is safe to print.
+            // Almost always a spelling difference between HUB_URL and the hub's APP_URL.
+            $issuer = is_string($claims['iss'] ?? null) ? '"'.$claims['iss'].'"' : '(none)';
+
+            throw new UnexpectedValueException(
+                "Token was issued by {$issuer}, but HUB_URL is \"{$expectedIssuer}\". "
+                .'They must match character for character (localhost and 127.0.0.1 are different): '
+                ."set HUB_URL to the hub's APP_URL."
+            );
         }
 
         $audience = (array) ($claims['aud'] ?? []);

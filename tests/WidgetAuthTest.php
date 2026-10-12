@@ -4,6 +4,8 @@ namespace NothingToDo\HubClient\Tests;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use NothingToDo\HubClient\HubTokenVerifier;
+use UnexpectedValueException;
 
 /** The `hub` middleware in front of widget endpoints (widgets.md §5). */
 class WidgetAuthTest extends TestCase
@@ -48,6 +50,25 @@ class WidgetAuthTest extends TestCase
         $this->withToken($valid)->getJson('/api/hub/widgets/whoami')->assertUnauthorized();
     }
 
+    public function test_issuer_mismatch_names_both_addresses_and_the_fix(): void
+    {
+        $this->fakeHubKeys();
+
+        // The classic local trap: the hub signs as 127.0.0.1, the app is configured with localhost.
+        $message = $this->verifierError($this->hubJwt(['iss' => 'http://127.0.0.1:8000']));
+
+        $this->assertStringContainsString('"http://127.0.0.1:8000"', $message);
+        $this->assertStringContainsString('HUB_URL is "'.self::HUB.'"', $message);
+        $this->assertStringContainsString('localhost and 127.0.0.1 are different', $message);
+    }
+
+    public function test_issuer_mismatch_copes_with_a_token_without_issuer(): void
+    {
+        $this->fakeHubKeys();
+
+        $this->assertStringContainsString('issued by (none)', $this->verifierError($this->hubJwt(['iss' => null])));
+    }
+
     public function test_unknown_hub_account_gets_a_clear_403(): void
     {
         $this->fakeHubKeys();
@@ -77,5 +98,17 @@ class WidgetAuthTest extends TestCase
 
         $this->withToken('wrong')->getJson('/api/hub/widgets/whoami')->assertUnauthorized();
         $this->getJson('/api/hub/widgets/whoami')->assertUnauthorized();
+    }
+
+    /** The message the verifier throws (and the middleware logs) for a token it refuses. */
+    private function verifierError(string $jwt): string
+    {
+        try {
+            app(HubTokenVerifier::class)->verify($jwt);
+        } catch (UnexpectedValueException $e) {
+            return $e->getMessage();
+        }
+
+        $this->fail('The token was accepted.');
     }
 }
