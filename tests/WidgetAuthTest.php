@@ -3,6 +3,7 @@
 namespace NothingToDo\HubClient\Tests;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use NothingToDo\HubClient\HubTokenVerifier;
 use UnexpectedValueException;
@@ -75,7 +76,33 @@ class WidgetAuthTest extends TestCase
 
         $this->withToken($this->hubJwt(['sub' => '999']))->getJson('/api/hub/widgets/whoami')
             ->assertForbidden()
-            ->assertJsonPath('message', 'Dieses Hub-Konto ist hier noch nicht verknüpft. Melde dich einmal mit nothing-to-do an.');
+            ->assertJsonPath('message', 'This hub account is not linked here yet. Sign in once with nothing-to-do.');
+    }
+
+    public function test_refusals_explain_themselves_in_english(): void
+    {
+        // No token at all.
+        $this->getJson('/api/hub/widgets/whoami')
+            ->assertUnauthorized()->assertJsonPath('message', 'No access token from the hub.');
+
+        // A JWT that fails a check.
+        $this->fakeHubKeys();
+        $this->withToken($this->hubJwt(['aud' => 'nothing-to-do']))->getJson('/api/hub/widgets/whoami')
+            ->assertUnauthorized()->assertJsonPath('message', 'The access token from the hub is invalid.');
+
+        // Level 2 with a wrong API token, then with the right one but no account yet.
+        $this->withToken('wrong')->getJson('/api/hub/widgets/whoami')
+            ->assertUnauthorized()->assertJsonPath('message', 'The API token does not match.');
+        $this->withToken('ntd_api_level-two-token-1234567890')->getJson('/api/hub/widgets/whoami')
+            ->assertForbidden()->assertJsonPath('message', 'There is no account here yet.');
+    }
+
+    public function test_an_unreachable_hub_answers_503(): void
+    {
+        Http::fake(['*' => Http::response('', 500)]);
+
+        $this->withToken('aaa.bbb.ccc')->getJson('/api/hub/widgets/whoami')
+            ->assertStatus(503)->assertJsonPath('message', 'The hub is not reachable right now.');
     }
 
     public function test_a_rotated_key_is_picked_up(): void

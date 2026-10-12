@@ -30,33 +30,33 @@ class VerifyHubRequest
         $token = (string) $request->bearerToken();
 
         if ($token === '') {
-            return $this->deny(401, 'Kein Zugangstoken vom Hub.');
+            return $this->deny(401, 'No access token from the hub.');
         }
 
         if (substr_count($token, '.') === 2) {
             try {
                 $claims = $this->verifier->verify($token);
             } catch (UnexpectedValueException $e) {
-                return $this->deny(401, 'Der Zugangstoken vom Hub ist ungültig.', $e->getMessage());
+                return $this->deny(401, 'The access token from the hub is invalid.', $e->getMessage());
             } catch (RuntimeException $e) {
                 Log::warning('nothing-to-do hub: '.$e->getMessage());
 
-                return $this->deny(503, 'Der Hub ist gerade nicht erreichbar.');
+                return $this->deny(503, 'The hub is not reachable right now.');
             }
 
             $user = HubAccounts::findBySub((string) ($claims['sub'] ?? ''));
             if (! $user) {
-                return $this->deny(403, 'Dieses Hub-Konto ist hier noch nicht verknüpft. Melde dich einmal mit nothing-to-do an.');
+                return $this->deny(403, 'This hub account is not linked here yet. Sign in once with nothing-to-do.');
             }
         } else {
             $expected = (string) config('hub-client.api_token');
             if ($expected === '' || ! hash_equals($expected, $token)) {
-                return $this->deny(401, 'Der API-Token stimmt nicht.');
+                return $this->deny(401, 'The API token does not match.');
             }
 
             $user = HubAccounts::singleUser();
             if (! $user) {
-                return $this->deny(403, 'Es gibt hier noch kein Konto.');
+                return $this->deny(403, 'There is no account here yet.');
             }
         }
 
