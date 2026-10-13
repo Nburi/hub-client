@@ -69,11 +69,29 @@ class HubClient
         return $event;
     }
 
+    /**
+     * Whether a record of this user can be reported. Level 3 (SSO configured): only users
+     * who signed in through the hub once – the hub refuses events for anyone else, so they
+     * aren't sent at all. Level 2 has one user, the hub fills in the owner.
+     */
+    public function reportsFor(?Authenticatable $user): bool
+    {
+        if (! $this->configured()) {
+            return false;
+        }
+
+        return blank(config('hub-client.client_id')) || ($user !== null && HubAccounts::subOf($user) !== null);
+    }
+
     /** @return array<string, mixed>|null the queued event, null when the hub isn't configured */
     private function queue(array $event): ?array
     {
         if (! $this->configured()) {
             return null; // not connected (yet): the app simply works without the hub
+        }
+
+        if (filled(config('hub-client.client_id')) && ! isset($event['hubuser'])) {
+            return null; // level 3: this user has no hub account (see reportsFor())
         }
 
         SendEvents::dispatch([$event])

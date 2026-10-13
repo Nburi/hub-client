@@ -150,6 +150,28 @@ Ereignisse laufen über die Queue und werden bei einem Hub-Ausfall wiederholt (1
 Ist der Hub nicht konfiguriert, passiert einfach nichts – deine App läuft immer weiter.
 **Mit `QUEUE_CONNECTION=sync` gibt es keine Wiederholung**, dann wird ein Fehler nur geloggt.
 
+Auf Stufe 3 wird nur für Nutzer gemeldet, die sich einmal über den Hub angemeldet haben (sie haben
+eine `hub_sub`). Für alle anderen gibt `Hub::emit()` einfach `null` zurück. Mit `Hub::reportsFor($user)`
+kannst du das vorher prüfen, z. B. um einen teuren Datenaufbau zu sparen.
+
+**Bestand beim Einschalten (optional):** Ohne Snapshot kommen nach dem Einschalten einer
+Verknüpfung nur Datensätze rüber, die sich danach ändern. Mit einem Snapshot-Endpunkt holt der Hub
+den aktuellen Stand sofort:
+
+```php
+// config/hub-client.php → manifest.events.emits
+['resource' => 'goal', 'shape' => 'dated-item', 'label' => 'Voci-Tests', 'snapshot' => '/api/hub/resources/goal'],
+
+// routes/api.php – gleiche Middleware wie die Widgets
+Route::middleware('hub')->get('/hub/resources/goal', fn (Request $request) => ['items' =>
+    $request->user()->goals()->where('test_date', '>=', today())->get()->map(fn (Goal $goal) => [
+        'subject' => "goal/{$goal->id}",
+        'revision' => $goal->updated_at->getTimestampMs(),
+        'data' => GoalShape::of($goal),   // dasselbe wie in Hub::emit()
+    ]),
+]);
+```
+
 ### 7. Senke: Daten aus anderen Apps annehmen (optional)
 
 ```php
@@ -177,6 +199,12 @@ class AgendaSink extends \NothingToDo\HubClient\Http\Controllers\SinkController
 Die Signatur (Standard Webhooks, `HUB_WEBHOOK_SECRET`) prüft das Paket vorher. Passen die Daten
 nicht, wirf eine `ValidationException` – der Hub zeigt den Grund im Aktivitätsprotokoll und
 versucht es nicht erneut.
+
+**Der Faden:** Jede Zustellung trägt die Herkunft mit – `$event['hubsourcename']` (z. B. „Voci“),
+`$event['hubsourcecolor']` und `$event['hubsourcecolordark']` (kontrastgeprüfte Akzentfarben) und
+`$data['url']` (der Datensatz in der Quell-App). Speichere sie am Eintrag, wenn du die Herkunft in
+deiner App zeigen willst. Gib in deinen Widget-Daten bei solchen Einträgen `'hub_link' => $linkId`
+zurück, dann zeichnet der Hub den Faden auch auf dem Dashboard.
 
 ## Ohne Paket: Stufe 2 in ein paar Zeilen
 

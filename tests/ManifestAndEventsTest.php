@@ -45,6 +45,29 @@ class ManifestAndEventsTest extends TestCase
         $this->assertSame([], app(Schemas::class)->problems('event', json_decode(json_encode($deleted))));
     }
 
+    public function test_level_three_skips_users_without_a_hub_account(): void
+    {
+        Queue::fake();
+        $local = User::factory()->create(['hub_sub' => null]);
+
+        $this->assertFalse(Hub::reportsFor($local));
+        $this->assertNull(Hub::emit('goal', 1, ['title' => 'x', 'start' => '2026-10-14'], 1, $local));
+        Queue::assertNothingPushed();
+    }
+
+    public function test_level_two_reports_without_hub_account(): void
+    {
+        Queue::fake();
+        config(['hub-client.client_id' => null]);
+        $user = User::factory()->create(['hub_sub' => null]);
+
+        $this->assertTrue(Hub::reportsFor($user));
+        $event = Hub::emit('goal', 1, ['title' => 'x', 'start' => '2026-10-14'], 1, $user);
+
+        $this->assertArrayNotHasKey('hubuser', $event); // the hub uses the owner
+        Queue::assertPushed(SendEvents::class);
+    }
+
     public function test_without_hub_configuration_nothing_happens(): void
     {
         Queue::fake();

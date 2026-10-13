@@ -10,6 +10,7 @@ use NothingToDo\HubClient\HubClient;
  * @method static array|null deleted(string $resource, string|int $id, ?int $revision = null, ?\Illuminate\Contracts\Auth\Authenticatable $user = null)
  * @method static string url(string $path = '')
  * @method static bool configured()
+ * @method static bool reportsFor(?\Illuminate\Contracts\Auth\Authenticatable $user)
  *
  * @see HubClient
  */
