@@ -10,13 +10,17 @@ Das Paket ist optional. Stufe 2 geht auch ohne – siehe [„Ohne Paket“](#ohn
 
 ### 1. Installieren (2 Min.)
 
-Das Paket liegt im Hub-Repository. In der `composer.json` deiner App:
+Das Paket liegt öffentlich auf GitHub (`Nburi/hub-client`). In der `composer.json` deiner App:
 
 ```json
 "repositories": [
-    { "type": "path", "url": "../nothing-to-do_hub/packages/hub-client" }
+    { "type": "vcs", "url": "https://github.com/Nburi/hub-client" }
 ]
 ```
+
+Das funktioniert lokal und auf dem Server ohne weitere Zugangsdaten. Für die Entwicklung am Paket selbst
+kannst du lokal stattdessen `{ "type": "path", "url": "../nothing-to-do_hub/packages/hub-client" }`
+verwenden – committe das aber nicht, sonst scheitert `composer install` auf dem Server.
 
 ```bash
 composer require nothing-to-do/hub-client:^0.1
