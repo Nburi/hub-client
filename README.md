@@ -2,7 +2,7 @@
 
 Bindet eine Laravel-App an den nothing-to-do hub an: **Anmelden mit nothing-to-do**, **Manifest**,
 **Widget-Endpunkte**, **Ereignisse senden** und **Senken** (Daten aus anderen Apps annehmen).
-Protokoll: [`docs/protocol/`](../../docs/protocol/README.md) (v0.1).
+Protokoll (v0.1) und Leitfaden für Entwickler: im Hub-Repository unter `docs/protocol/` und `docs/developers.md`.
 
 Das Paket ist optional. Stufe 2 geht auch ohne – siehe [„Ohne Paket“](#ohne-paket-stufe-2-in-ein-paar-zeilen) unten.
 
@@ -54,8 +54,8 @@ In `config/hub-client.php` unter `manifest` steht, was deine App anbietet. Der H
 ],
 ```
 
-Widget-Typen und Datenformate: [widgets.md](../../docs/protocol/widgets.md). Gültige Beispiele:
-[`protocol/examples/`](../../protocol/examples).
+Widget-Typen und Datenformate: `docs/protocol/widgets.md` im Hub-Repository. Gültige Beispiele:
+`protocol/examples/` im Hub-Repository.
 
 ### 3. Im Hub verbinden (2 Min.)
 
