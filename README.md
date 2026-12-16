@@ -6,6 +6,15 @@ Protokoll (v0.1) und Leitfaden für Entwickler: im Hub-Repository unter `docs/pr
 
 Das Paket ist optional. Stufe 2 geht auch ohne – siehe [„Ohne Paket“](#ohne-paket-stufe-2-in-ein-paar-zeilen) unten.
 
+**Für die Apps der Familie** (nothing-to-do, Voci, Agenda, Kalender) gilt zusätzlich der Vertrag in
+[docs/family.md](../../docs/family.md) im Hub-Repository: eigenständig ohne Hub, Anmeldung über den Hub nur als Option,
+App-Wechsler, Abmelden. Dieses Paket liefert dafür die Bausteine – Abschnitte 5 und 8 bis 10 unten.
+
+> **Neu in 0.2** (Änderungen: [CHANGELOG.md](CHANGELOG.md)): Konten werden **nicht mehr über die E-Mail-Adresse** verknüpft
+> (nur noch über `hub_sub`, die E-Mail nur auf Wunsch), „Verbinden“ und „Trennen“ für angemeldete Personen,
+> `Hub::familyApps()`, `Hub::logoutUrl()` und kleine Blade-Bausteine. Abwärtskompatibel bis auf das Verknüpfen per E-Mail
+> – wer es braucht, schaltet es ein (`HUB_LINK_BY_EMAIL=true`, siehe unten).
+
 ## App in 15 Minuten anbinden
 
 ### 1. Installieren (2 Min.)
@@ -23,14 +32,15 @@ kannst du lokal stattdessen `{ "type": "path", "url": "../nothing-to-do_hub/pack
 verwenden – committe das aber nicht, sonst scheitert `composer install` auf dem Server.
 
 ```bash
-composer require nothing-to-do/hub-client:^0.1
+composer require nothing-to-do/hub-client:^0.2
 php artisan vendor:publish --tag=hub-client-config
 php artisan vendor:publish --tag=hub-client-migrations
 php artisan migrate
 ```
 
-Die Migration ergänzt `users.hub_sub` (nullable, nichts geht verloren). Füge `hub_sub` **nicht**
-zu `$fillable` hinzu – das Paket setzt es selbst.
+Die Migrationen ergänzen `users.hub_sub` (nullable) und `users.hub_password_unset` (boolean, Standard `false`) – nichts geht
+verloren, beide sind mehrfach ausführbar. Füge die Spalten **nicht** zu `$fillable` hinzu – das Paket setzt sie selbst.
+Wer von 0.1 kommt: `vendor:publish` und `migrate` noch einmal ausführen.
 
 ### 2. Manifest beschreiben (5 Min.)
 
@@ -104,15 +114,31 @@ Erfolg einer Aktion: `{ "toast": "Gespeichert", "refresh": ["next-tests"] }`.
 
 ### 5. Anmelden mit nothing-to-do (1 Min., Stufe 3)
 
-Die Routen `/auth/hub/redirect` und `/auth/hub/callback` sind schon da. Auf deiner Login-Seite:
+Die Routen sind schon da: `/auth/hub/redirect` (anmelden), `/auth/hub/connect` (verbinden), `/auth/hub/callback`
+(Rückkehr vom Hub) und `POST /auth/hub/disconnect` (trennen). Auf der Login-Seite:
 
 ```blade
-<a href="{{ route('hub-client.redirect') }}">Mit nothing-to-do anmelden</a>
+@include('hub-client::sign-in')   {{-- "Mit nothing-to-do anmelden", nur wenn ein Hub eingerichtet ist --}}
 ```
 
-Beim ersten Login sucht das Paket den Nutzer über `hub_sub`, sonst über eine **bestätigte**
-E-Mail-Adresse (und verknüpft das Konto), sonst legt es ein neues an. Wie neue Konten entstehen,
-bestimmst du selbst:
+Oder mit eigenem Aussehen: `@if (Hub::signInAvailable()) <a href="{{ route('hub-client.redirect') }}">Mit nothing-to-do anmelden</a> @endif`.
+**Ohne eingerichteten Hub zeigt die App keinen Knopf und kein Wort über `HUB_URL` oder `.env`** – `signInAvailable()` ist
+dafür da. Die Routen liegen unter `/auth/hub/*`, damit ein eigenes `/oauth/*` (z. B. Passport) unberührt bleibt.
+
+**Wie das Paket Konten zuordnet** (Details und Begründung: [docs/family.md](../../docs/family.md#konten-verknüpfen)):
+
+1. Gibt es schon ein Konto mit dieser `hub_sub`, ist es das.
+2. Gehört die E-Mail-Adresse des Hubs zu einem anderen Konto, wird **nicht verknüpft**, sondern abgelehnt, mit dem Hinweis
+   „Melde dich damit an und verbinde nothing-to-do danach in den Kontoeinstellungen.“ Grund: Bei offener Registrierung
+   könnte sonst jemand `opfer@…` zuerst registrieren und behielte das Passwort zu dem Konto, in dem später die Daten des
+   Opfers landen.
+3. Sonst wird ein neues Konto angelegt (`accounts.create`), mit bestätigter E-Mail, wenn der Hub sie bestätigt.
+
+*Ausnahme auf Wunsch:* `HUB_LINK_BY_EMAIL=true` (oder `accounts.link_by_email`) verknüpft über die E-Mail – aber nur, wenn der
+Hub die Adresse bestätigt hat **und** die Adresse des lokalen Kontos ebenfalls bestätigt ist (`email_verified_at`) und das
+Konto noch keine `hub_sub` hat. Gedacht für Apps, die E-Mail-Adressen prüfen.
+
+Wie neue Konten entstehen, bestimmst du selbst:
 
 ```php
 // AppServiceProvider::boot()
@@ -123,7 +149,26 @@ HubAccounts::createUsing(fn ($hubUser) => new User([
 ]));
 ```
 
-Die Routen liegen unter `/auth/hub/*`, damit ein eigenes `/oauth/*` (z. B. Passport) unberührt bleibt.
+**Meldungen an die Person** (abgebrochen, „es gibt schon ein Konto“, verbunden, …) legt das Paket in die Session:
+`status` (Text, wie in Laravel üblich) und `hub_status` (`['tone' => 'ok'|'error', 'text' => …]`). Zeige sie auf der Seite, auf der
+die Person landet (`auth_routes.login` bei Fehlern beim Anmelden, `return` beim Verbinden). Die Texte stehen in
+`resources/lang/{de,en}/messages.php` und lassen sich mit `php artisan vendor:publish --tag=hub-client-lang` ändern.
+
+**Verbinden und trennen** in den Kontoeinstellungen – eine angemeldete Person verbindet ihr Konto mit dem Hub (sie beweist
+damit, dass ihr das lokale Konto gehört; die E-Mail spielt keine Rolle) oder trennt es wieder:
+
+```blade
+@include('hub-client::account', ['return' => '/einstellungen', 'setPasswordUrl' => route('password.set')])
+```
+
+- **Trennen** geht nur mit einem **eigenen Passwort**. Hub-Konten, die das Paket angelegt hat, haben ein zufälliges
+  Passwort und `hub_password_unset = true`; die Seite zeigt dann „Lege zuerst ein Passwort fest“ und `setPasswordUrl`.
+  Wenn die Person ein Passwort festlegt (Formular oder „Passwort vergessen“), rufst du `HubAccounts::markPasswordSet($user)`
+  auf. Apps, bei denen reine Hub-Konten `password = null` haben, brauchen nichts davon; wer es anders entscheidet:
+  `HubAccounts::hasPasswordUsing(fn ($user) => …)`.
+- Die Routen `connect` und `disconnect` brauchen eine angemeldete Person: `auth_routes.signed_in_middleware` (Standard `['auth']`).
+- „Trennen“ löst nur die Verbindung dieses Kontos zum Hub-Login. Die App bleibt im Hub verbunden; Verknüpfungen, die
+  Einträge hierher schicken, melden dann im Hub „kein Konto“, bis die Person sie pausiert oder neu verbindet.
 
 ### 6. Ereignisse melden (2 Min.)
 
@@ -209,6 +254,57 @@ versucht es nicht erneut.
 `$data['url']` (der Datensatz in der Quell-App). Speichere sie am Eintrag, wenn du die Herkunft in
 deiner App zeigen willst. Gib in deinen Widget-Daten bei solchen Einträgen `'hub_link' => $linkId`
 zurück, dann zeichnet der Hub den Faden auch auf dem Dashboard.
+
+### 8. App-Wechsler: die anderen Apps der Person (optional, Stufe 2 und 3)
+
+Ein Menü mit dem Hub-Dashboard und den anderen Apps der Person, ohne dass die Apps einander kennen (Schnittstelle:
+`docs/protocol/launcher.md`). In deinem Layout, **nur für angemeldete Personen**:
+
+```blade
+@auth @include('hub-client::family-apps') @endauth
+```
+
+Das Partial ist ohne Gestaltung (Klassen `hub-family`, `hub-family__item`, `is-current`, Farben als `--hub-accent` und
+`--hub-accent-dark`) – nimm es oder bau dein eigenes aus den Daten:
+
+```php
+$apps = Hub::familyApps(auth()->user());   // [['id', 'name', 'short_name', 'start_url', 'icon_url', 'accent', 'accent_dark', 'current'], …]
+Hub::dashboardUrl();                        // https://hub…/dashboard
+```
+
+`familyApps()` wirft nie und wartet nie lange: **leer**, wenn kein Hub eingerichtet ist, die Person nicht mit dem Hub
+verbunden ist (keine `hub_sub`) oder der Hub nichts liefert. Pro Person 5 Minuten zwischengespeichert; ist der Hub
+nicht erreichbar, bleibt der **letzte bekannte Stand** (bis 24 Stunden) sichtbar, danach verschwindet der Wechsler. Nach
+einem Fehler fragt das Paket 60 Sekunden lang nicht erneut (`launcher.*` in der Konfiguration). Es braucht dieselben
+Zugangsdaten wie das Melden von Ereignissen.
+
+### 9. Abmelden: erst die App, dann (auf Wunsch) der Hub
+
+Wer sich über den Hub angemeldet hat, soll sich beim Abmelden auch im Hub abmelden **können** – auf einem gemeinsamen
+Computer kommt sonst die nächste Person mit einem Klick in sein Konto. Der Hub fragt dann nach („Auch im Hub abmelden?“):
+
+```php
+public function destroy(Request $request)
+{
+    $hubLogout = Hub::logoutUrl();          // VOR dem Beenden der Sitzung: sie hält das id_token
+    Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+
+    return $hubLogout ? redirect()->away($hubLogout) : redirect('/');
+}
+```
+
+`Hub::logoutUrl()` ist `null`, wenn die Sitzung nicht über den Hub gestartet wurde (Login mit E-Mail und Passwort),
+kein Hub eingerichtet ist oder er nicht antwortet – die Person ist dann trotzdem aus der App abgemeldet (K2).
+Der Hub schickt danach zu `auth.post_logout_redirect_uris` zurück; das Paket trägt die Startseite der App ein
+(oder `logout.post_logout_redirect` in der Konfiguration, im Manifest deklarieren!).
+
+### 10. Ohne Hub läuft alles
+
+Sind `HUB_*` nicht gesetzt, ist das Paket unsichtbar: `Hub::signInAvailable()` ist `false`, die Partials rendern nichts,
+`familyApps()` ist leer, `logoutUrl()` ist `null`, `Hub::emit()` tut nichts. Verlass dich darauf statt auf eigene
+`if (config('hub-client.url'))`-Abfragen – und zeige Endnutzern nie `HUB_URL` oder `.env`.
 
 ## Ohne Paket: Stufe 2 in ein paar Zeilen
 
