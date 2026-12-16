@@ -34,13 +34,53 @@ return [
         'single_user_id' => env('HUB_USER_ID'),
     ],
 
-    // Ready-made routes /auth/hub/redirect and /auth/hub/callback (level 3).
+    /*
+     * How a hub login relates to the app's own accounts (docs/family.md → "Konten verknüpfen").
+     * A hub login is matched by `hub_sub`, never by email alone: with open registration anybody could
+     * register somebody else's address first and keep the password to the account their hub items land in.
+     */
+    'accounts' => [
+        // Opt-in: a verified hub email may link to an existing, not yet linked local account whose
+        // own address is verified too. Off: such a login is refused with "Melde dich damit an und
+        // verbinde nothing-to-do danach in den Kontoeinstellungen." Switch it on only for apps that verify emails.
+        'link_by_email' => (bool) env('HUB_LINK_BY_EMAIL', false),
+        // Column with the time the local address was verified (needed for link_by_email).
+        'verified_at_column' => 'email_verified_at',
+        // false: a hub login without a matching account is refused instead of creating one.
+        'create' => true,
+        // Optional boolean column (migration `add_hub_password_unset_to_users_table`): set on accounts the
+        // hub created, whose password nobody chose. "Trennen" waits until the person sets one.
+        'password_unset_column' => 'hub_password_unset',
+    ],
+
+    // Ready-made routes /auth/hub/redirect, /connect, /callback, /disconnect (level 3).
     'auth_routes' => [
         'enabled' => env('HUB_AUTH_ROUTES', true),
         'prefix' => 'auth/hub',
         'middleware' => ['web'],
+        // connect / disconnect are only for signed-in people: add the guard your app uses, e.g. ['auth'].
+        'signed_in_middleware' => ['auth'],
         'home' => '/',
         'login' => '/login',
+        // Where "Trennen" goes when the form sends no `return` field.
+        'after_disconnect' => '/',
+    ],
+
+    // The app switcher (Hub::familyApps(), docs/protocol/launcher.md). All in seconds.
+    'launcher' => [
+        'cache_seconds' => 300,
+        // How long the last known list is still shown when the hub can't be asked.
+        'stale_seconds' => 86400,
+        // Time limit for asking the hub while a page is being built.
+        'timeout' => 2,
+        // After a failure the hub isn't asked again for this long.
+        'retry_after' => 60,
+    ],
+
+    'logout' => [
+        // post_logout_redirect_uri: must be declared in the manifest (auth.post_logout_redirect_uris).
+        // Null = the app's start page, which the default manifest declares.
+        'post_logout_redirect' => null,
     ],
 
     /*

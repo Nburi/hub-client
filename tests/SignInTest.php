@@ -3,31 +3,13 @@
 namespace NothingToDo\HubClient\Tests;
 
 use App\Models\User;
-use GuzzleHttp\Client;
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
-use GuzzleHttp\Psr7\Response;
-use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
+use NothingToDo\HubClient\Exceptions\AccountConflict;
 use NothingToDo\HubClient\HubAccounts;
 
 /** "Mit nothing-to-do anmelden" from the app's side (auth.md steps 2, 5 and 6). */
 class SignInTest extends TestCase
 {
-    private array $sent = [];
-
-    private function fakeHubTokenAndUserinfo(array $userinfo): void
-    {
-        $stack = HandlerStack::create(new MockHandler([
-            new Response(200, [], json_encode(['access_token' => 'at', 'token_type' => 'Bearer', 'expires_in' => 900, 'id_token' => 'x.y.z'])),
-            new Response(200, [], json_encode($userinfo)),
-        ]));
-        $stack->push(Middleware::history($this->sent));
-
-        Socialite::driver('nothing-to-do')->setHttpClient(new Client(['handler' => $stack]));
-    }
-
     public function test_redirect_goes_to_the_hub_with_pkce(): void
     {
         $location = $this->get('/auth/hub/redirect')->assertRedirect()->headers->get('Location');
@@ -40,25 +22,52 @@ class SignInTest extends TestCase
         $this->assertSame('https://voci.example.test/auth/hub/callback', $query['redirect_uri']);
     }
 
-    public function test_callback_signs_in_and_links_an_existing_account_by_verified_email(): void
+    public function test_callback_signs_in_a_known_hub_account_and_remembers_how(): void
     {
-        $existing = User::factory()->create(['email' => 'Robin@Example.test']);
-        $this->get('/auth/hub/redirect');
-        $state = session('state');
-
-        $this->fakeHubTokenAndUserinfo(['sub' => '42', 'name' => 'Robin', 'email' => 'robin@example.test', 'email_verified' => true]);
+        $user = User::factory()->create(['hub_sub' => '42', 'email' => 'old@example.test']);
+        $state = $this->startHubLogin();
+        $this->fakeHubLogin($this->hubUserinfo('42', 'new@example.test'), 'the.id.token');
 
         $this->get("/auth/hub/callback?code=abc&state={$state}")->assertRedirect('/');
 
-        $this->assertAuthenticatedAs($existing);
-        $this->assertSame('42', $existing->fresh()->hub_sub);
-        $this->assertSame(self::HUB.'/oauth/userinfo', (string) $this->sent[1]['request']->getUri());
-        $this->assertSame('Bearer at', $this->sent[1]['request']->getHeaderLine('Authorization'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue(session('hub-client.sso'));
+        $this->assertSame('the.id.token', session('hub-client.id_token'));
+    }
+
+    public function test_the_userinfo_call_carries_the_access_token(): void
+    {
+        $sent = [];
+        $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([
+            new \GuzzleHttp\Psr7\Response(200, [], json_encode(['access_token' => 'at', 'token_type' => 'Bearer', 'id_token' => 'x.y.z'])),
+            new \GuzzleHttp\Psr7\Response(200, [], json_encode($this->hubUserinfo())),
+        ]));
+        $stack->push(\GuzzleHttp\Middleware::history($sent));
+        \Laravel\Socialite\Facades\Socialite::driver('nothing-to-do')->setHttpClient(new \GuzzleHttp\Client(['handler' => $stack]));
+        $state = $this->startHubLogin();
+
+        $this->get("/auth/hub/callback?code=abc&state={$state}");
+
+        $this->assertSame(self::HUB.'/oauth/userinfo', (string) $sent[1]['request']->getUri());
+        $this->assertSame('Bearer at', $sent[1]['request']->getHeaderLine('Authorization'));
+    }
+
+    public function test_a_login_that_is_not_started_by_the_app_still_works_as_sign_in(): void
+    {
+        // Intent missing from the session (opened in another tab): it is a plain sign-in, never a connect.
+        $this->get('/auth/hub/redirect');
+        $state = session('state');
+        $this->fakeHubLogin($this->hubUserinfo('77', 'neu@example.test'));
+        session()->forget('hub-client.intent');
+
+        $this->get("/auth/hub/callback?code=abc&state={$state}")->assertRedirect('/');
+
+        $this->assertSame('77', User::where('email', 'neu@example.test')->value('hub_sub'));
     }
 
     public function test_cancelled_or_broken_sign_in_goes_back_to_login_with_a_message(): void
     {
-        $this->get('/auth/hub/callback?error=access_denied')->assertRedirect('/login')->assertSessionHas('status');
+        $this->get('/auth/hub/callback?error=access_denied')->assertRedirect('/login')->assertSessionHas('status', 'Die Anmeldung über nothing-to-do wurde abgebrochen.');
         $this->get('/auth/hub/callback?code=abc&state=wrong')->assertRedirect('/login')->assertSessionHas('status');
         $this->assertGuest();
     }
@@ -67,27 +76,59 @@ class SignInTest extends TestCase
     {
         $linked = User::factory()->create(['hub_sub' => '42', 'email' => 'old@example.test']);
 
-        $this->assertTrue(HubAccounts::resolve($this->hubUser('42', 'new@example.test', true))->is($linked));
+        $this->assertTrue(HubAccounts::signIn($this->hubUser('42', 'new@example.test', true))->is($linked));
     }
 
-    public function test_unverified_email_never_takes_over_an_account(): void
+    public function test_resolve_is_still_there_for_apps_written_for_0_1(): void
     {
-        $existing = User::factory()->create(['email' => 'robin@example.test']);
+        $linked = User::factory()->create(['hub_sub' => '42']);
 
-        $user = HubAccounts::resolve($this->hubUser('43', 'robin2@example.test', false));
-        $this->assertFalse($user->is($existing));
-
-        $this->assertNull($existing->fresh()->hub_sub);
-        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
-        HubAccounts::resolve($this->hubUser('44', 'robin@example.test', false)); // same email, unverified → would be a new account
+        $this->assertTrue(HubAccounts::resolve($this->hubUser('42', 'x@example.test', true))->is($linked));
     }
 
-    public function test_new_hub_user_gets_a_new_account(): void
+    public function test_new_hub_user_gets_a_new_account_that_knows_nobody_chose_its_password(): void
     {
-        $user = HubAccounts::resolve($this->hubUser('45', 'neu@example.test', true, 'Neu Person'));
+        $user = HubAccounts::signIn($this->hubUser('45', 'neu@example.test', true, 'Neu Person'));
 
         $this->assertSame('Neu Person', $user->name);
         $this->assertSame('45', $user->hub_sub);
+        $this->assertNotNull($user->email_verified_at, 'the hub vouches for the address');
+        $this->assertTrue((bool) $user->hub_password_unset);
+        $this->assertNotEmpty($user->getAuthPassword());
+        $this->assertFalse(HubAccounts::hasLocalPassword($user));
+    }
+
+    public function test_an_unverified_hub_address_does_not_verify_the_new_account(): void
+    {
+        $user = HubAccounts::signIn($this->hubUser('46', 'unbestaetigt@example.test', false));
+
+        $this->assertNull($user->email_verified_at);
+    }
+
+    public function test_an_app_can_create_accounts_its_own_way(): void
+    {
+        HubAccounts::createUsing(fn ($hubUser) => new User(['name' => 'Eigenbau', 'email' => $hubUser->getEmail(), 'password' => 'secret-pw-123']));
+
+        $user = HubAccounts::signIn($this->hubUser('47', 'eigen@example.test', true));
+
+        $this->assertSame('Eigenbau', $user->name);
+        $this->assertSame('47', $user->hub_sub);
+
+        HubAccounts::createUsing(null);
+    }
+
+    public function test_an_app_without_open_hub_registration_refuses_new_people(): void
+    {
+        config(['hub-client.accounts.create' => false]);
+
+        try {
+            HubAccounts::signIn($this->hubUser('48', 'fremd@example.test', true));
+            $this->fail('expected a conflict');
+        } catch (AccountConflict $e) {
+            $this->assertSame(AccountConflict::NO_ACCOUNT, $e->reason);
+        }
+
+        $this->assertSame(0, User::where('email', 'fremd@example.test')->count());
     }
 
     private function hubUser(string $sub, string $email, bool $verified, string $name = 'Robin'): SocialiteUser

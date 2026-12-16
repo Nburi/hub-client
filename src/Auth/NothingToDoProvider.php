@@ -41,6 +41,16 @@ class NothingToDoProvider extends AbstractProvider
         return json_decode((string) $response->getBody(), true);
     }
 
+    /** Keep the id_token: the hub's logout wants it back as id_token_hint (HubClient::logoutUrl()). */
+    protected function userInstance(array $response, array $user)
+    {
+        if (is_string($response['id_token'] ?? null)) {
+            $user['id_token'] = $response['id_token'];
+        }
+
+        return parent::userInstance($response, $user);
+    }
+
     protected function mapUserToObject(array $user): User
     {
         return (new User)->setRaw($user)->map([

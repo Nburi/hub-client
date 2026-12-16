@@ -7,7 +7,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use NothingToDo\HubClient\Facades\Hub;
@@ -39,7 +38,7 @@ class SendEvents implements ShouldQueue
     {
         try {
             $response = Http::timeout(10)
-                ->withToken($this->token())
+                ->withToken(Hub::bearerToken())
                 ->withBody(json_encode($this->events, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'application/cloudevents-batch+json')
                 ->acceptJson()
                 ->post(Hub::url('api/v1/events'));
@@ -54,7 +53,7 @@ class SendEvents implements ShouldQueue
         }
 
         if ($response->status() === 401) {
-            Cache::forget($this->tokenCacheKey());
+            Hub::forgetBearerToken();
         }
 
         if ($response->serverError() || $response->status() === 429 || $response->status() === 401) {
@@ -86,33 +85,5 @@ class SendEvents implements ShouldQueue
         }
 
         $this->release($this->backoff()[$this->attempts() - 1] ?? 86400);
-    }
-
-    /** Level 2: the app token. Level 3 without app token: client credentials, cached. */
-    private function token(): string
-    {
-        if (filled(config('hub-client.app_token'))) {
-            return (string) config('hub-client.app_token');
-        }
-
-        return Cache::remember($this->tokenCacheKey(), 600, function () {
-            $response = Http::asForm()->timeout(10)->post(Hub::url('oauth/token'), [
-                'grant_type' => 'client_credentials',
-                'client_id' => config('hub-client.client_id'),
-                'client_secret' => config('hub-client.client_secret'),
-                'scope' => 'events:publish',
-            ]);
-
-            if (! $response->successful()) {
-                throw new ConnectionException("token request failed with {$response->status()}");
-            }
-
-            return (string) $response->json('access_token');
-        });
-    }
-
-    private function tokenCacheKey(): string
-    {
-        return 'hub-client:token:'.config('hub-client.client_id');
     }
 }

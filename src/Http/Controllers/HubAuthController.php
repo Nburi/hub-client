@@ -7,27 +7,53 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
+use NothingToDo\HubClient\Exceptions\AccountConflict;
 use NothingToDo\HubClient\HubAccounts;
 use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirect;
 use Throwable;
 
 /**
- * "Mit nothing-to-do anmelden": /auth/hub/redirect → hub → /auth/hub/callback.
- * Lives under /auth/hub/* so an app's own /oauth/* (e.g. Passport for MCP) stays untouched.
+ * "Mit nothing-to-do anmelden", "verbinden" and "trennen" (docs/family.md):
+ *
+ *   GET  /auth/hub/redirect    sign in (guest)
+ *   GET  /auth/hub/connect     connect the hub account to the signed-in account (?return=/einstellungen)
+ *   GET  /auth/hub/callback    where the hub sends the person back – for both of the above
+ *   POST /auth/hub/disconnect  cut the tie (only with a password of the person's own)
+ *
+ * Lives under /auth/hub/* so an app's own /oauth/* (e.g. Passport) stays untouched. What the person
+ * is told goes into the session as `status` (the Laravel convention) and `hub_status`
+ * (`['tone' => 'ok'|'error', 'text' => …]`) for apps that colour their messages.
  */
 class HubAuthController
 {
     public function redirect(Request $request): SymfonyRedirect
     {
+        $request->session()->put('hub-client.intent', 'login');
+
+        return Socialite::driver('nothing-to-do')->setRequest($request)->redirect();
+    }
+
+    /** Signed in already (the route needs `auth`): the answer of the hub then connects instead of signing in. */
+    public function connect(Request $request): SymfonyRedirect
+    {
+        $request->session()->put('hub-client.intent', 'connect');
+        $request->session()->put('hub-client.return', self::localPath($request->query('return')));
+
         return Socialite::driver('nothing-to-do')->setRequest($request)->redirect();
     }
 
     public function callback(Request $request): RedirectResponse
     {
+        $intent = $request->session()->pull('hub-client.intent', 'login');
+        $return = $request->session()->pull('hub-client.return');
         $login = (string) config('hub-client.auth_routes.login', '/login');
+        $home = (string) config('hub-client.auth_routes.home', '/');
+        $connecting = $intent === 'connect';
+        // Where a message goes: back to where the person started.
+        $back = $connecting && $request->user() ? ($return ?? $home) : $login;
 
         if ($request->has('error')) {
-            return redirect($login)->with('status', 'Die Anmeldung über nothing-to-do wurde abgebrochen.');
+            return self::say(redirect($back), 'error', __('hub-client::messages.cancelled'));
         }
 
         try {
@@ -36,13 +62,55 @@ class HubAuthController
         } catch (Throwable $e) {
             Log::warning('nothing-to-do hub sign-in failed: '.$e->getMessage());
 
-            return redirect($login)->with('status', 'Die Anmeldung über nothing-to-do hat nicht geklappt. Bitte versuche es noch einmal.');
+            return self::say(redirect($back), 'error', __('hub-client::messages.failed'));
         }
 
-        $user = HubAccounts::resolve($hubUser);
+        try {
+            if ($connecting) {
+                if (! $request->user()) {
+                    return self::say(redirect($login), 'error', __('hub-client::messages.login_required'));
+                }
+
+                HubAccounts::connect($request->user(), $hubUser);
+
+                return self::say(redirect($back), 'ok', __('hub-client::messages.connected'));
+            }
+
+            $user = HubAccounts::signIn($hubUser);
+        } catch (AccountConflict $e) {
+            return self::say(redirect($back), 'error', $e->getMessage());
+        }
+
         Auth::login($user, remember: true);
         $request->session()->regenerate();
+        // Remembered so the app can send the person through the hub's logout later (HubClient::logoutUrl()).
+        $request->session()->put('hub-client.sso', true);
+        $request->session()->put('hub-client.id_token', $hubUser->getRaw()['id_token'] ?? null);
 
-        return redirect()->intended((string) config('hub-client.auth_routes.home', '/'));
+        return redirect()->intended($home);
+    }
+
+    public function disconnect(Request $request): RedirectResponse
+    {
+        $back = self::localPath($request->input('return')) ?? (string) config('hub-client.auth_routes.after_disconnect', '/');
+
+        try {
+            HubAccounts::disconnect($request->user());
+        } catch (AccountConflict $e) {
+            return self::say(redirect($back), 'error', $e->getMessage());
+        }
+
+        return self::say(redirect($back), 'ok', __('hub-client::messages.disconnected'));
+    }
+
+    private static function say(RedirectResponse $response, string $tone, string $text): RedirectResponse
+    {
+        return $response->with('status', $text)->with('hub_status', ['tone' => $tone, 'text' => $text]);
+    }
+
+    /** Only a path on this app: "/einstellungen", never "//evil.example" or "https://…". */
+    private static function localPath(mixed $path): ?string
+    {
+        return is_string($path) && preg_match('~^/(?![/\\\\])[^\s]*$~', $path) === 1 ? $path : null;
     }
 }

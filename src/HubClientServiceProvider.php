@@ -26,6 +26,11 @@ class HubClientServiceProvider extends ServiceProvider
         $this->publishes([__DIR__.'/../config/hub-client.php' => config_path('hub-client.php')], 'hub-client-config');
         $this->publishesMigrations([__DIR__.'/../database/migrations' => database_path('migrations')], 'hub-client-migrations');
 
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'hub-client');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'hub-client');
+        $this->publishes([__DIR__.'/../resources/lang' => $this->app->langPath('vendor/hub-client')], 'hub-client-lang');
+        $this->publishes([__DIR__.'/../resources/views' => resource_path('views/vendor/hub-client')], 'hub-client-views');
+
         $router->aliasMiddleware('hub', VerifyHubRequest::class);
         $router->aliasMiddleware('hub.signature', VerifyHubSignature::class);
 
@@ -62,6 +67,12 @@ class HubClientServiceProvider extends ServiceProvider
                 ->group(function () {
                     Route::get('redirect', [HubAuthController::class, 'redirect'])->name('hub-client.redirect');
                     Route::get('callback', [HubAuthController::class, 'callback'])->name('hub-client.callback');
+
+                    // Only for a person who is signed in: connect or disconnect their hub account.
+                    Route::middleware(config('hub-client.auth_routes.signed_in_middleware', ['auth']))->group(function () {
+                        Route::get('connect', [HubAuthController::class, 'connect'])->name('hub-client.connect');
+                        Route::post('disconnect', [HubAuthController::class, 'disconnect'])->name('hub-client.disconnect');
+                    });
                 });
         }
     }

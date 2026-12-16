@@ -13,6 +13,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasColumn('users', 'hub_sub')) {
+            return; // published twice or added by hand: nothing to do
+        }
+
         Schema::table('users', function (Blueprint $table) {
             $table->string('hub_sub', 64)->nullable()->unique();
         });
@@ -20,6 +24,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasColumn('users', 'hub_sub')) {
+            return;
+        }
+
         Schema::table('users', function (Blueprint $table) {
             $table->dropUnique(['hub_sub']);
             $table->dropColumn('hub_sub');

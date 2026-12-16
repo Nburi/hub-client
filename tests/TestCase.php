@@ -4,9 +4,14 @@ namespace NothingToDo\HubClient\Tests;
 
 use App\Models\User;
 use Firebase\JWT\JWT;
+use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
+use Laravel\Socialite\Facades\Socialite;
 use NothingToDo\HubClient\HubClientServiceProvider;
 use phpseclib4\Crypt\RSA;
 
@@ -58,9 +63,36 @@ abstract class TestCase extends \Tests\TestCase
         $this->app->register(HubClientServiceProvider::class);
         $this->app['router']->getRoutes()->refreshNameLookups();
 
-        if (! Schema::hasColumn('users', 'hub_sub')) {
-            (require __DIR__.'/../database/migrations/2026_10_12_000000_add_hub_sub_to_users_table.php')->up();
+        foreach (['2026_10_12_000000_add_hub_sub_to_users_table', '2026_12_16_000000_add_hub_password_unset_to_users_table'] as $migration) {
+            (require __DIR__."/../database/migrations/{$migration}.php")->up();
         }
+
+        // Nothing leaks between tests: caches (family apps, discovery, tokens) start empty.
+        Cache::flush();
+    }
+
+    /** What the hub answers when the person comes back from "Mit nothing-to-do anmelden". */
+    protected function fakeHubLogin(array $userinfo, string $idToken = 'id.token.sig'): void
+    {
+        $stack = HandlerStack::create(new MockHandler([
+            new GuzzleResponse(200, [], json_encode(['access_token' => 'at', 'token_type' => 'Bearer', 'expires_in' => 900, 'id_token' => $idToken])),
+            new GuzzleResponse(200, [], json_encode($userinfo)),
+        ]));
+
+        Socialite::driver('nothing-to-do')->setHttpClient(new GuzzleClient(['handler' => $stack]));
+    }
+
+    /** Start the sign-in (or connect) and return the `state` the hub would send back. */
+    protected function startHubLogin(string $path = '/auth/hub/redirect'): string
+    {
+        $this->get($path)->assertRedirect();
+
+        return (string) session('state');
+    }
+
+    protected function hubUserinfo(string $sub = '42', string $email = 'robin@example.test', bool $verified = true, string $name = 'Robin'): array
+    {
+        return ['sub' => $sub, 'name' => $name, 'email' => $email, 'email_verified' => $verified];
     }
 
     /** A key pair standing in for the hub's signing key, published as JWKS via faked HTTP. */
