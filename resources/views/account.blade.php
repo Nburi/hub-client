@@ -12,7 +12,8 @@
 
     $hubUser = $user ?? auth()->user();
 @endphp
-@if ($hubUser && Hub::signInAvailable())
+{{-- An app that registers its own sign-in routes may lack connect/disconnect: then there is nothing to show. --}}
+@if ($hubUser && Hub::signInAvailable() && \Illuminate\Support\Facades\Route::has('hub-client.connect') && \Illuminate\Support\Facades\Route::has('hub-client.disconnect'))
     <section class="hub-account">
         @if (HubAccounts::isConnected($hubUser))
             <p class="hub-account__state">{{ __('hub-client::messages.connected_as') }}</p>
