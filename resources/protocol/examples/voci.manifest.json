@@ -1,0 +1,83 @@
+{
+  "protocol": "0.1",
+  "app": {
+    "id": "voci",
+    "name": "Vocj",
+    "description": "Wörter und Grammatik lernen, rückwärts geplant vom Testdatum.",
+    "start_url": "https://voci.deine-domain.ch/",
+    "icons": [
+      {
+        "src": "/icons/icon.svg",
+        "type": "image/svg+xml"
+      }
+    ],
+    "theme_color": "#0B6F79"
+  },
+  "auth": {
+    "redirect_uris": [
+      "https://voci.deine-domain.ch/auth/hub/callback"
+    ],
+    "post_logout_redirect_uris": [
+      "https://voci.deine-domain.ch/"
+    ]
+  },
+  "widgets": [
+    {
+      "id": "today",
+      "type": "stat",
+      "title": "Heute dran",
+      "description": "Wörter für heute und wie bereit du für den nächsten Test bist",
+      "sizes": [
+        "s",
+        "m"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/today",
+        "refresh": 300
+      },
+      "link": "/heute",
+      "empty": {
+        "text": "Kein Test geplant – dann gibt es heute nichts zu lernen.",
+        "action": {
+          "label": "Test planen",
+          "href": "/tests/neu"
+        }
+      }
+    },
+    {
+      "id": "next-tests",
+      "type": "list",
+      "title": "Nächste Tests",
+      "description": "Die nächsten geplanten Tests mit Datum und Anzahl Wörter",
+      "sizes": [
+        "s",
+        "m"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/next-tests",
+        "refresh": 900
+      },
+      "link": "/listen",
+      "empty": {
+        "text": "Keine Tests geplant",
+        "action": {
+          "label": "Test planen",
+          "href": "/tests/neu"
+        }
+      }
+    }
+  ],
+  "events": {
+    "emits": [
+      {
+        "resource": "goal",
+        "shape": "dated-item",
+        "label": "Vocj-Tests",
+        "kinds": [
+          "exam"
+        ],
+        "snapshot": "/api/hub/resources/goal"
+      }
+    ]
+  }
+}

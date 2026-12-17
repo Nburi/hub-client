@@ -1,0 +1,144 @@
+{
+  "protocol": "0.1",
+  "app": {
+    "id": "nothing-to-do",
+    "name": "nothing-to-do",
+    "description": "Aufgaben, Board, Wochenplan und Fokus-Sessions.",
+    "start_url": "https://nothing-to-do.deine-domain.ch/",
+    "icons": [
+      {
+        "src": "/icons/icon-512.png",
+        "type": "image/png",
+        "sizes": "512x512"
+      }
+    ],
+    "theme_color": "#1F6B3B"
+  },
+  "auth": {
+    "redirect_uris": [
+      "https://nothing-to-do.deine-domain.ch/auth/hub/callback"
+    ],
+    "post_logout_redirect_uris": [
+      "https://nothing-to-do.deine-domain.ch/"
+    ]
+  },
+  "widgets": [
+    {
+      "id": "deadlines",
+      "type": "agenda",
+      "title": "Fristen",
+      "description": "Aufgaben mit fester oder weicher Frist in den nächsten Tagen",
+      "sizes": [
+        "m",
+        "l"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/deadlines",
+        "refresh": 300
+      },
+      "link": "/board",
+      "empty": {
+        "text": "Keine Fristen in Sicht.",
+        "action": {
+          "label": "Zum Board",
+          "href": "/board"
+        }
+      }
+    },
+    {
+      "id": "today",
+      "type": "checklist",
+      "title": "Heute",
+      "description": "Was du dir für heute vorgenommen hast",
+      "sizes": [
+        "s",
+        "m"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/today",
+        "refresh": 120
+      },
+      "link": "/board",
+      "empty": {
+        "text": "Für heute ist nichts markiert.",
+        "action": {
+          "label": "Zum Board",
+          "href": "/board"
+        }
+      },
+      "actions": {
+        "toggle": {
+          "url": "/api/hub/widgets/today/{id}/done",
+          "method": "PUT",
+          "undo": true
+        }
+      }
+    },
+    {
+      "id": "capture",
+      "type": "form",
+      "title": "Schnell erfassen",
+      "description": "Ein Gedanke, ein Satz – er landet im Eingang und wird später sortiert",
+      "sizes": [
+        "s",
+        "m"
+      ],
+      "actions": {
+        "submit": {
+          "url": "/api/hub/widgets/capture",
+          "method": "POST",
+          "label": "In den Eingang",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Was steht an?",
+              "input": "text",
+              "required": true,
+              "max": 200,
+              "placeholder": "z. B. Turnsack mitnehmen"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "events": {
+    "emits": [
+      {
+        "resource": "deadline",
+        "shape": "dated-item",
+        "label": "Fristen",
+        "kinds": [
+          "deadline"
+        ],
+        "snapshot": "/api/hub/resources/deadline"
+      },
+      {
+        "resource": "block",
+        "shape": "dated-item",
+        "label": "Blöcke im Wochenplan",
+        "kinds": [
+          "event"
+        ],
+        "snapshot": "/api/hub/resources/block"
+      }
+    ],
+    "accepts": [
+      {
+        "sink": "inbox",
+        "shape": "task",
+        "label": "Eingang",
+        "url": "/api/hub/sinks/inbox"
+      },
+      {
+        "sink": "appointments",
+        "shape": "dated-item",
+        "label": "Termine",
+        "kinds": [
+          "event"
+        ],
+        "url": "/api/hub/sinks/appointments"
+      }
+    ]
+  }
+}

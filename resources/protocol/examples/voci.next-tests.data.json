@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "id": "17",
+      "title": "Unit 5 – Travel",
+      "subtitle": "Mi 14.10. · 66 Wörter",
+      "badge": {
+        "text": "in 12 Tagen",
+        "tone": "warn"
+      },
+      "href": "/tests/17"
+    },
+    {
+      "id": "18",
+      "title": "Französisch Kap. 3",
+      "subtitle": "Mo 19.10. · 54 Wörter",
+      "badge": {
+        "text": "in 17 Tagen"
+      },
+      "href": "/tests/18"
+    }
+  ],
+  "total": 2
+}

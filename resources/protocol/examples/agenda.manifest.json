@@ -1,0 +1,130 @@
+{
+  "protocol": "0.1",
+  "app": {
+    "id": "agenda",
+    "name": "Agenda",
+    "description": "Hausaufgaben und Prüfungen, privat oder mit deiner Klasse.",
+    "start_url": "https://agenda.deine-domain.ch/",
+    "icons": [
+      {
+        "src": "/favicon.svg",
+        "type": "image/svg+xml"
+      }
+    ],
+    "theme_color": "#2346B0"
+  },
+  "auth": {
+    "redirect_uris": [
+      "https://agenda.deine-domain.ch/auth/hub/callback"
+    ],
+    "post_logout_redirect_uris": [
+      "https://agenda.deine-domain.ch/"
+    ]
+  },
+  "widgets": [
+    {
+      "id": "agenda",
+      "type": "agenda",
+      "title": "Agenda",
+      "description": "Hausaufgaben und Prüfungen der nächsten Tage, auch die deiner Klassen",
+      "sizes": [
+        "m",
+        "l"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/agenda",
+        "refresh": 300
+      },
+      "link": "/agenda",
+      "empty": {
+        "text": "Keine Hausaufgaben und Prüfungen in Sicht.",
+        "action": {
+          "label": "Eintrag erfassen",
+          "href": "/agenda?neu=1"
+        }
+      }
+    },
+    {
+      "id": "homework",
+      "type": "checklist",
+      "title": "Hausaufgaben",
+      "description": "Offene Hausaufgaben, abhaken geht direkt hier",
+      "sizes": [
+        "s",
+        "m"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/homework",
+        "refresh": 300
+      },
+      "link": "/agenda",
+      "empty": {
+        "text": "Keine offenen Hausaufgaben.",
+        "action": {
+          "label": "Eintrag erfassen",
+          "href": "/agenda?neu=1"
+        }
+      },
+      "actions": {
+        "toggle": {
+          "url": "/api/hub/widgets/homework/{id}/done",
+          "method": "PUT",
+          "undo": true
+        }
+      }
+    },
+    {
+      "id": "next-exam",
+      "type": "stat",
+      "title": "Nächste Prüfung",
+      "description": "Wie viele Tage es noch sind",
+      "sizes": [
+        "s"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/next-exam",
+        "refresh": 900
+      },
+      "link": "/agenda",
+      "empty": {
+        "text": "Keine Prüfung eingetragen.",
+        "action": {
+          "label": "Prüfung eintragen",
+          "href": "/agenda?neu=1"
+        }
+      }
+    }
+  ],
+  "events": {
+    "emits": [
+      {
+        "resource": "entry",
+        "shape": "dated-item",
+        "label": "Agenda-Einträge",
+        "kinds": [
+          "homework",
+          "exam"
+        ],
+        "snapshot": "/api/hub/resources/entry"
+      },
+      {
+        "resource": "homework",
+        "shape": "task",
+        "label": "Hausaufgaben",
+        "snapshot": "/api/hub/resources/homework"
+      }
+    ],
+    "accepts": [
+      {
+        "sink": "agenda-entries",
+        "shape": "dated-item",
+        "label": "Agenda-Einträge",
+        "kinds": [
+          "exam",
+          "homework"
+        ],
+        "url": "/api/hub/sinks/agenda-entries"
+      }
+    ]
+  }
+}

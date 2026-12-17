@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nothing-to-do:protocol:0.1:manifest",
+  "title": "nothing-to-do hub app manifest",
+  "description": "Describes what an app offers to the hub (connection level 2 and 3). See docs/protocol/widgets.md.",
+  "type": "object",
+  "required": ["protocol", "app"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "protocol": { "const": "0.1" },
+    "app": {
+      "type": "object",
+      "required": ["id", "name", "start_url"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$", "description": "Suggestion only; the hub makes it unique." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "short_name": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 200 },
+        "start_url": { "$ref": "#/$defs/absoluteUrl" },
+        "icons": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": ["src"],
+            "additionalProperties": false,
+            "properties": {
+              "src": { "$ref": "#/$defs/url" },
+              "type": { "enum": ["image/png", "image/webp", "image/svg+xml"] },
+              "sizes": { "type": "string", "maxLength": 40 }
+            }
+          }
+        },
+        "theme_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "auth": {
+      "description": "Only for connection level 3 (OpenID Connect).",
+      "type": "object",
+      "required": ["redirect_uris"],
+      "additionalProperties": false,
+      "properties": {
+        "redirect_uris": { "type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": true, "items": { "$ref": "#/$defs/absoluteUrl" } },
+        "post_logout_redirect_uris": { "type": "array", "maxItems": 5, "uniqueItems": true, "items": { "$ref": "#/$defs/absoluteUrl" } }
+      }
+    },
+    "widgets": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/widget" }
+    },
+    "events": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "emits": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": ["resource", "shape", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "resource": { "$ref": "#/$defs/slug" },
+              "shape": { "$ref": "#/$defs/shape" },
+              "label": { "$ref": "#/$defs/label" },
+              "kinds": { "$ref": "#/$defs/kinds" },
+              "snapshot": {
+                "$ref": "#/$defs/url",
+                "description": "Optional. Current state of all records of this resource for one user (schema snapshot). The hub reads it when a connection is switched on, so existing records arrive too."
+              }
+            }
+          }
+        },
+        "accepts": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": ["sink", "shape", "label", "url"],
+            "additionalProperties": false,
+            "properties": {
+              "sink": { "$ref": "#/$defs/slug" },
+              "shape": { "$ref": "#/$defs/shape" },
+              "label": { "$ref": "#/$defs/label" },
+              "kinds": { "$ref": "#/$defs/kinds" },
+              "url": { "$ref": "#/$defs/url" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+    "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "shape": { "enum": ["dated-item", "task"] },
+    "kinds": {
+      "description": "Only for shape dated-item: which `kind` values this resource sends (emits) or wants (accepts). The hub only suggests a connection when both sides share one; a side without `kinds` fits everything. Not a filter at delivery time.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": { "enum": ["event", "deadline", "exam", "homework"] }
+    },
+    "absoluteUrl": { "type": "string", "maxLength": 2000, "pattern": "^https?://[^\\s]+$" },
+    "url": {
+      "description": "Path relative to start_url (starting with /) or an absolute http(s) URL. The hub rejects absolute URLs on a foreign host.",
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^(/[^\\s]*|https?://[^\\s]+)$"
+    },
+    "href": {
+      "description": "Link inside the app. Same rules as url; never javascript: or data:.",
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^(/[^\\s]*|https?://[^\\s]+)$"
+    },
+    "widget": {
+      "type": "object",
+      "required": ["id", "type", "title", "sizes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "type": { "enum": ["stat", "list", "agenda", "checklist", "form"] },
+        "title": { "$ref": "#/$defs/label" },
+        "description": { "type": "string", "maxLength": 200 },
+        "sizes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["s", "m", "l"] } },
+        "data": {
+          "type": "object",
+          "required": ["url"],
+          "additionalProperties": false,
+          "properties": {
+            "url": { "$ref": "#/$defs/url" },
+            "refresh": { "type": "integer", "minimum": 30, "maximum": 86400, "default": 300 }
+          }
+        },
+        "link": { "$ref": "#/$defs/href" },
+        "empty": {
+          "type": "object",
+          "required": ["text"],
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "action": { "$ref": "#/$defs/linkAction" }
+          }
+        },
+        "actions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "toggle": {
+              "type": "object",
+              "required": ["url"],
+              "additionalProperties": false,
+              "properties": {
+                "url": { "$ref": "#/$defs/urlTemplate" },
+                "method": { "enum": ["PUT", "PATCH", "POST"], "default": "PUT" },
+                "undo": { "type": "boolean", "default": true }
+              }
+            },
+            "submit": {
+              "type": "object",
+              "required": ["url", "label", "fields"],
+              "additionalProperties": false,
+              "properties": {
+                "url": { "$ref": "#/$defs/url" },
+                "method": { "enum": ["POST", "PUT"], "default": "POST" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "fields": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "$ref": "#/$defs/field" } }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "form" } } },
+          "then": { "required": ["actions"], "properties": { "actions": { "required": ["submit"] }, "data": false } },
+          "else": { "required": ["data", "empty"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "checklist" } } },
+          "then": { "required": ["actions"], "properties": { "actions": { "required": ["toggle"] } } }
+        }
+      ]
+    },
+    "urlTemplate": {
+      "description": "Like url, may contain the placeholder {id} for the item id.",
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^(/[^\\s]*|https?://[^\\s]+)$"
+    },
+    "linkAction": {
+      "type": "object",
+      "required": ["label", "href"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "href": { "$ref": "#/$defs/href" }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["name", "label", "input"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+        "label": { "$ref": "#/$defs/label" },
+        "input": { "enum": ["text", "textarea", "number", "date", "datetime", "select", "checkbox"] },
+        "required": { "type": "boolean", "default": false },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "placeholder": { "type": "string", "maxLength": 60 },
+        "help": { "type": "string", "maxLength": 120 },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["value", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "value": { "type": "string", "maxLength": 100 },
+              "label": { "$ref": "#/$defs/label" }
+            }
+          }
+        }
+      },
+      "if": { "properties": { "input": { "const": "select" } } },
+      "then": { "required": ["options"] },
+      "else": { "not": { "required": ["options"] } }
+    }
+  }
+}

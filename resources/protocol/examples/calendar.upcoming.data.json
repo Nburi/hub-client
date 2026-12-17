@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "id": "e41",
+      "title": "Zahnarzt",
+      "subtitle": "Mi 2.12. · 14:30",
+      "start": "2026-12-02T14:30:00+01:00",
+      "all_day": false,
+      "href": "/kalender?tag=2026-12-02"
+    },
+    {
+      "id": "e58",
+      "title": "Voci-Test Unit 5",
+      "subtitle": "Prüfung · Englisch",
+      "start": "2026-12-04",
+      "all_day": true,
+      "href": "/kalender?tag=2026-12-04",
+      "hub_link": "link_01JB3F6Q9W8YXK2M"
+    }
+  ]
+}

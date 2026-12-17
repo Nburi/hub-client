@@ -1,0 +1,24 @@
+[
+  {
+    "specversion": "1.0",
+    "id": "01JB3F6Q9W8Y2Z4K7M1N5P8R3W",
+    "source": "https://calendar.deine-domain.ch",
+    "type": "appointment.upserted",
+    "subject": "appointment/41",
+    "time": "2026-12-01T18:31:04Z",
+    "datacontenttype": "application/json",
+    "hubuser": "1",
+    "revision": 1764613864000,
+    "data": {
+      "title": "Zahnarzt",
+      "start": "2026-12-02T14:30:00+01:00",
+      "end": "2026-12-02T15:15:00+01:00",
+      "all_day": false,
+      "kind": "event",
+      "location": "Praxis Bahnhofstrasse 4",
+      "buffer_before_minutes": 20,
+      "buffer_after_minutes": 10,
+      "url": "https://calendar.deine-domain.ch/kalender?tag=2026-12-02"
+    }
+  }
+]

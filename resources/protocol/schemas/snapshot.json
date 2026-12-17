@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nothing-to-do:protocol:0.1:snapshot",
+  "title": "Current state of one resource for one user (GET events.emits[].snapshot)",
+  "description": "Same authentication as widget data. Each item is what an upserted event would carry. Records that are gone are simply missing.",
+  "type": "object",
+  "required": ["items"],
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": ["subject", "revision", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "<resource>/<id>, the same subject the app uses in its events."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "data": {
+            "type": "object",
+            "description": "The shape declared for this resource (e.g. dated-item)."
+          }
+        }
+      }
+    }
+  }
+}

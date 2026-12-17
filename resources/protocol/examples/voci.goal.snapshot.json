@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "subject": "goal/17",
+      "revision": 1759429864000,
+      "data": {
+        "title": "Voci-Test Unit 5 – Travel",
+        "start": "2026-10-14",
+        "all_day": true,
+        "kind": "exam",
+        "category": "Englisch",
+        "url": "https://voci.deine-domain.ch/tests/17"
+      }
+    },
+    {
+      "subject": "goal/18",
+      "revision": 1759516264000,
+      "data": {
+        "title": "Französisch Kap. 3",
+        "start": "2026-10-19",
+        "all_day": true,
+        "kind": "exam",
+        "category": "Französisch",
+        "url": "https://voci.deine-domain.ch/tests/18"
+      }
+    }
+  ]
+}

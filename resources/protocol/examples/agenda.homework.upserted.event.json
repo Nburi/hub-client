@@ -1,0 +1,20 @@
+[
+  {
+    "specversion": "1.0",
+    "id": "01JB3F6Q9W8Y2Z4K7M1N5P8R2V",
+    "source": "https://agenda.deine-domain.ch",
+    "type": "homework.upserted",
+    "subject": "homework/312",
+    "time": "2026-12-01T18:31:04Z",
+    "datacontenttype": "application/json",
+    "hubuser": "1",
+    "revision": 1764613864000,
+    "data": {
+      "title": "Französisch: Vokabeln Unité 4",
+      "due": "2026-12-03",
+      "done": false,
+      "notes": "Seite 64, alle Wörter",
+      "url": "https://agenda.deine-domain.ch/agenda?eintrag=312"
+    }
+  }
+]

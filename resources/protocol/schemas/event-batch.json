@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nothing-to-do:protocol:0.1:event-batch",
+  "title": "Batch of CloudEvents (application/cloudevents-batch+json)",
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 100,
+  "items": {
+    "$ref": "urn:nothing-to-do:protocol:0.1:event"
+  }
+}

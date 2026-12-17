@@ -1,0 +1,21 @@
+[
+  {
+    "specversion": "1.0",
+    "id": "01JB3F6Q9W8Y2Z4K7M1N5P8R1U",
+    "source": "https://nothing-to-do.deine-domain.ch",
+    "type": "deadline.upserted",
+    "subject": "deadline/41",
+    "time": "2026-12-01T18:31:04Z",
+    "datacontenttype": "application/json",
+    "hubuser": "1",
+    "revision": 1764613864000,
+    "data": {
+      "title": "Bewerbung abschicken",
+      "start": "2026-12-03",
+      "all_day": true,
+      "kind": "deadline",
+      "category": "Schule",
+      "url": "https://nothing-to-do.deine-domain.ch/board?task=41"
+    }
+  }
+]

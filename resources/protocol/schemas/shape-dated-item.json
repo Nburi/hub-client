@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nothing-to-do:protocol:0.1:shape-dated-item",
+  "title": "Shape dated-item (iCalendar VEVENT inspired)",
+  "type": "object",
+  "required": [
+    "title",
+    "start"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "start": {
+      "type": "string",
+      "anyOf": [
+        {
+          "format": "date"
+        },
+        {
+          "format": "date-time"
+        }
+      ]
+    },
+    "end": {
+      "type": "string",
+      "anyOf": [
+        {
+          "format": "date"
+        },
+        {
+          "format": "date-time"
+        }
+      ]
+    },
+    "all_day": {
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": [
+        "event",
+        "deadline",
+        "exam",
+        "homework"
+      ]
+    },
+    "category": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "location": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "url": {
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^https?://[^\\s]+$"
+    },
+    "buffer_before_minutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1440,
+      "description": "Travel or preparation time before a timed item, in minutes. Apps that detect overlaps count it as part of the item. Ignored for all-day items."
+    },
+    "buffer_after_minutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1440,
+      "description": "Travel or follow-up time after a timed item, in minutes. Ignored for all-day items."
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "#RRGGBB, the colour the source app uses for this item (e.g. a Zeitplan category). Receivers fall back to hubsourcecolor when it is missing."
+    }
+  }
+}

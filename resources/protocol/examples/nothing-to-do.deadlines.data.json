@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "id": "41",
+      "title": "Bewerbung abschicken",
+      "subtitle": "Feste Frist · Wichtig",
+      "start": "2026-12-03",
+      "all_day": true,
+      "href": "/board?task=41"
+    },
+    {
+      "id": "44",
+      "title": "Mathe-Übungen fertig",
+      "subtitle": "Weiche Frist · 2 Sessions",
+      "start": "2026-12-05",
+      "all_day": true,
+      "href": "/board?task=44"
+    }
+  ]
+}

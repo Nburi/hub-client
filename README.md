@@ -65,7 +65,16 @@ In `config/hub-client.php` unter `manifest` steht, was deine App anbietet. Der H
 ```
 
 Widget-Typen und Datenformate: `docs/protocol/widgets.md` im Hub-Repository. Gültige Beispiele:
-`protocol/examples/` im Hub-Repository.
+`protocol/examples/` im Hub-Repository, als Kopie auch im Paket (`resources/protocol/examples`, `NothingToDo\HubClient\Protocol::examples()`).
+
+**Stufe 3 (Anmelden über den Hub):** Der Hub legt den Anmelde-Client nur an, wenn das Manifest einen Abschnitt `auth`
+(`redirect_uris`, `post_logout_redirect_uris`) enthält. Das Paket ergänzt ihn selbst erst, wenn `HUB_CLIENT_ID` gesetzt ist – die
+bekommst du aber erst vom Hub. Trage `auth` darum beim ersten Verbinden selbst in `manifest` ein (wie in den Beispielen);
+Stufe-2-Apps lassen ihn weg und werden so nicht zu Stufe 3.
+
+**Tests ohne Hub-Checkout:** Die Schemas des Protokolls liegen als Kopie im Paket. In den Tests deiner App:
+`NothingToDo\HubClient\Protocol::schemas()` ergibt das Verzeichnis (`manifest.json`, `widget-list.json` …), `examples()` das mit den Beispiel-Manifesten.
+Das Hub-Repository prüft mit einem Test, dass die Kopie dem Original entspricht.
 
 ### 3. Im Hub verbinden (2 Min.)
 
@@ -149,10 +158,16 @@ HubAccounts::createUsing(fn ($hubUser) => new User([
 ]));
 ```
 
+Ein Konto, das so (oder per `createUsing()` ohne Passwort) durch eine Hub-Anmeldung entsteht, bekommt vom Paket **immer** die Markierung
+`hub_password_unset = true` (wenn die Spalte da ist): Die Person hat kein Passwort gewählt, also kann sie sich nicht
+vom Hub trennen, bevor sie eines festgelegt hat (`HubAccounts::markPasswordSet()` danach). Auch wenn dein Creator die Markierung selbst setzt, schadet das nicht.
+
 **Meldungen an die Person** (abgebrochen, „es gibt schon ein Konto“, verbunden, …) legt das Paket in die Session:
 `status` (Text, wie in Laravel üblich) und `hub_status` (`['tone' => 'ok'|'error', 'text' => …]`). Zeige sie auf der Seite, auf der
 die Person landet (`auth_routes.login` bei Fehlern beim Anmelden, `return` beim Verbinden). Die Texte stehen in
-`resources/lang/{de,en}/messages.php` und lassen sich mit `php artisan vendor:publish --tag=hub-client-lang` ändern.
+`resources/lang/{de,de_CH,en}/messages.php` (Laravel fällt von `de_CH` nicht auf `de` zurück, darum gibt es beide) und lassen sich mit
+`php artisan vendor:publish --tag=hub-client-lang` ändern. Ein abgebrochenes **Verbinden** meldet sich anders als ein abgebrochenes Anmelden
+(`cancelled_connect`, `failed_connect`).
 
 **Verbinden und trennen** in den Kontoeinstellungen – eine angemeldete Person verbindet ihr Konto mit dem Hub (sie beweist
 damit, dass ihr das lokale Konto gehört; die E-Mail spielt keine Rolle) oder trennt es wieder:
@@ -161,7 +176,8 @@ damit, dass ihr das lokale Konto gehört; die E-Mail spielt keine Rolle) oder tr
 @include('hub-client::account', ['return' => '/einstellungen', 'setPasswordUrl' => route('password.set')])
 ```
 
-- **Trennen** geht nur mit einem **eigenen Passwort**. Hub-Konten, die das Paket angelegt hat, haben ein zufälliges
+- **Trennen** wirkt sofort und lässt sich mit einem Klick wieder rückgängig machen (erneut verbinden); die Seite sagt das in einem Satz
+  (`hub-account__note`). Es gibt bewusst keine Rückfrage. Es geht nur mit einem **eigenen Passwort**. Hub-Konten, die das Paket angelegt hat, haben ein zufälliges
   Passwort und `hub_password_unset = true`; die Seite zeigt dann „Lege zuerst ein Passwort fest“ und `setPasswordUrl`.
   Wenn die Person ein Passwort festlegt (Formular oder „Passwort vergessen“), rufst du `HubAccounts::markPasswordSet($user)`
   auf. Apps, bei denen reine Hub-Konten `password = null` haben, brauchen nichts davon; wer es anders entscheidet:

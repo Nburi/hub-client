@@ -1,0 +1,21 @@
+[
+  {
+    "specversion": "1.0",
+    "id": "01JB3F6Q9W8Y2C4H7K9N1P3R5T",
+    "source": "https://voci.deine-domain.ch",
+    "type": "goal.upserted",
+    "subject": "goal/17",
+    "time": "2026-10-02T18:31:04Z",
+    "datacontenttype": "application/json",
+    "hubuser": "42",
+    "revision": 1759429864000,
+    "data": {
+      "title": "Voci-Test Unit 5 – Travel",
+      "start": "2026-10-14",
+      "all_day": true,
+      "kind": "exam",
+      "category": "Englisch",
+      "url": "https://voci.deine-domain.ch/tests/17"
+    }
+  }
+]

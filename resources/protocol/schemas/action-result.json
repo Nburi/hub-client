@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nothing-to-do:protocol:0.1:action-result",
+  "title": "Successful response (2xx) of a widget action",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "toast": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "refresh": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+      }
+    }
+  }
+}

@@ -4,6 +4,24 @@ Versionen sind Git-Tags auf `Nburi/hub-client`. `^0.2` nimmt Korrekturen, aber k
 
 ## Unreleased (0.2.1, not tagged)
 
+Fixes from the first run with all four apps. Compatible: no key, route or class was removed.
+
+- **A hub-only account can no longer lock itself out when the app creates accounts itself.** `HubAccounts::createUsing()` accounts now get
+  `hub_password_unset = true` from the package (if the column exists), so "disconnect" asks for a real password first.
+- **`VerifyHubRequest`:** a token php-jwt cannot read (`DomainException`, `InvalidArgumentException`) is a 401, no longer a 500.
+- **Words:** cancelling or failing a *connect* no longer says "Anmeldung abgebrochen" (`cancelled_connect`, `failed_connect`);
+  the state after disconnecting reads "Nicht mit dem nothing-to-do hub verbunden." (was "Noch nicht …", which sounded as if something was missing);
+  after "Trennen" the message ends with "Verbinden kannst du ihn jederzeit wieder.", and the account partial says that disconnecting works
+  at once and is undone with one click (`hub-account__note`, `disconnect_hint`). "Passwort festlegen" comes from the language files (`set_password`)
+  instead of being fixed in the partial. New locale `de_CH` (Laravel does not fall back from `de_CH` to `de`).
+- **Switcher:** a good launcher answer is kept for 60 s (was 300 s), "the hub does not know this person" for 15 s (`launcher.empty_seconds`) and it
+  replaces the last known list; connecting or signing in forgets the cached list at once.
+- **`SendEvents`** honours `Retry-After` on 429/503 (as a minimum, at most a day).
+- **`phpseclib/phpseclib: ^4.0.4`** is required: 4.0.2 and older carry three high advisories; Socialite 5.33 only allows ^4.0 anyway.
+- **Schemas inside the package:** `resources/protocol/{schemas,examples}` and `NothingToDo\HubClient\Protocol::schemas()/examples()`, so an app's
+  tests need no hub checkout next to them (the hub repository tests that the copy equals `protocol/`).
+- README: when a manifest advertises `auth` (only with `HUB_CLIENT_ID`; declare it yourself for the first connect), the `de_CH` locale, the account creator marker.
+
 - Default texts: the hub is called "nothing-to-do hub" everywhere ("Mit nothing-to-do hub anmelden", "Von nothing-to-do hub trennen",
   "Zum nothing-to-do hub", "Der nothing-to-do hub ist jetzt mit deinem Konto verbunden." …; English: "Sign in with the nothing-to-do hub").
   Decision of the owner, 2026-12-17: the app nothing-to-do and the hub no longer share a name. Compatible: only the default words changed; apps that

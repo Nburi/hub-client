@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nothing-to-do:protocol:0.1:widget-checklist",
+  "title": "Data for widget type checklist",
+  "type": "object",
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "done"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "meta": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "tone": {
+            "enum": [
+              "neutral",
+              "ok",
+              "warn",
+              "danger"
+            ]
+          },
+          "href": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(/[^\\s]*|https?://[^\\s]+)$"
+          },
+          "hub_link": {
+            "type": "string",
+            "pattern": "^link_[0-9A-Za-z]{10,40}$",
+            "description": "Set by the receiving app for items created through a hub connection (sink). The hub renders the origin thread from it."
+          }
+        }
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "protocol": "0.1",
+  "app": {
+    "id": "budget",
+    "name": "Budget",
+    "start_url": "https://budget.alex-muster.ch/",
+    "theme_color": "#D9822B"
+  },
+  "widgets": [
+    {
+      "id": "month",
+      "type": "stat",
+      "title": "Oktober",
+      "sizes": [
+        "s"
+      ],
+      "data": {
+        "url": "/hub/month.json"
+      },
+      "empty": {
+        "text": "Noch keine Ausgaben erfasst"
+      }
+    }
+  ]
+}

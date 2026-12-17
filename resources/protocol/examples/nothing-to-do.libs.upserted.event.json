@@ -1,0 +1,24 @@
+[
+  {
+    "specversion": "1.0",
+    "id": "01JB3F6Q9W8Y2Z4K7M1N5P8R0T",
+    "source": "https://nothing-to-do.deine-domain.ch",
+    "type": "block.upserted",
+    "subject": "block/2026-12-02-libs",
+    "time": "2026-12-01T18:31:04Z",
+    "datacontenttype": "application/json",
+    "hubuser": "1",
+    "revision": 1764613864000,
+    "data": {
+      "title": "libs",
+      "start": "2026-12-02T07:00:00+01:00",
+      "end": "2026-12-02T16:00:00+01:00",
+      "kind": "event",
+      "category": "libs",
+      "buffer_before_minutes": 60,
+      "buffer_after_minutes": 60,
+      "color": "#3B4A72",
+      "url": "https://nothing-to-do.deine-domain.ch/zeitplan"
+    }
+  }
+]

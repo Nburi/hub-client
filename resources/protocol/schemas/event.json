@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nothing-to-do:protocol:0.1:event",
+  "title": "One CloudEvent as the hub accepts it (structured JSON mode)",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "subject",
+    "revision"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}\\.(upserted|deleted)$"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "hubuser": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Hub user id. Optional for level-2 apps (the hub uses the owner)."
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Grows with every change of the subject, e.g. updated_at in milliseconds."
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "if": {
+    "properties": {
+      "type": {
+        "pattern": "\\.upserted$"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "data"
+    ]
+  },
+  "else": {
+    "not": {
+      "required": [
+        "data"
+      ]
+    }
+  }
+}
