@@ -71,7 +71,7 @@ abstract class TestCase extends \Tests\TestCase
         Cache::flush();
     }
 
-    /** What the hub answers when the person comes back from "Mit nothing-to-do anmelden". */
+    /** What the hub answers when the person comes back from "Mit nothing-to-do hub anmelden". */
     protected function fakeHubLogin(array $userinfo, string $idToken = 'id.token.sig'): void
     {
         $stack = HandlerStack::create(new MockHandler([

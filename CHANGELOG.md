@@ -2,6 +2,13 @@
 
 Versionen sind Git-Tags auf `Nburi/hub-client`. `^0.2` nimmt Korrekturen, aber keine neue Minor-Version an.
 
+## Unreleased (0.2.1, not tagged)
+
+- Default texts: the hub is called "nothing-to-do hub" everywhere ("Mit nothing-to-do hub anmelden", "Von nothing-to-do hub trennen",
+  "Zum nothing-to-do hub", "Der nothing-to-do hub ist jetzt mit deinem Konto verbunden." …; English: "Sign in with the nothing-to-do hub").
+  Decision of the owner, 2026-12-17: the app nothing-to-do and the hub no longer share a name. Compatible: only the default words changed; apps that
+  published and edited `hub-client-lang` keep their own texts (nothing-to-do already used "… hub …"), and no key, route or class changed.
+
 ## 0.2.0 – 2026-12-16
 
 Bausteine für den Familien-Vertrag ([docs/family.md](../../docs/family.md) im Hub-Repository). Abwärtskompatibel bis auf die

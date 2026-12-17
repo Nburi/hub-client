@@ -12,7 +12,7 @@ return [
     // This app's id in the hub (JWT audience).
     'app_id' => env('HUB_APP_ID'),
 
-    // Level 3: "Mit nothing-to-do anmelden" (OpenID Connect).
+    // Level 3: "Mit nothing-to-do hub anmelden" (OpenID Connect).
     'client_id' => env('HUB_CLIENT_ID'),
     'client_secret' => env('HUB_CLIENT_SECRET'),
     'redirect' => env('HUB_REDIRECT_URI', '/auth/hub/callback'),
@@ -42,7 +42,7 @@ return [
     'accounts' => [
         // Opt-in: a verified hub email may link to an existing, not yet linked local account whose
         // own address is verified too. Off: such a login is refused with "Melde dich damit an und
-        // verbinde nothing-to-do danach in den Kontoeinstellungen." Switch it on only for apps that verify emails.
+        // verbinde den nothing-to-do hub danach in den Kontoeinstellungen." Switch it on only for apps that verify emails.
         'link_by_email' => (bool) env('HUB_LINK_BY_EMAIL', false),
         // Column with the time the local address was verified (needed for link_by_email).
         'verified_at_column' => 'email_verified_at',

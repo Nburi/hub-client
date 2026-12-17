@@ -57,7 +57,7 @@ class AccountLinkingTest extends TestCase
         config(['app.name' => 'Voci']);
         User::factory()->create(['email' => 'robin@example.test']);
 
-        $this->login()->assertSessionHas('status', 'Zu dieser E-Mail-Adresse gibt es in Voci schon ein Konto. Melde dich damit an und verbinde nothing-to-do danach in den Kontoeinstellungen.');
+        $this->login()->assertSessionHas('status', 'Zu dieser E-Mail-Adresse gibt es in Voci schon ein Konto. Melde dich damit an und verbinde den nothing-to-do hub danach in den Kontoeinstellungen.');
     }
 
     public function test_opt_in_links_when_both_addresses_are_verified(): void
@@ -129,7 +129,7 @@ class AccountLinkingTest extends TestCase
 
         $this->get("/auth/hub/callback?code=abc&state={$state}")
             ->assertRedirect('/einstellungen')
-            ->assertSessionHas('hub_status', ['tone' => 'ok', 'text' => 'nothing-to-do ist jetzt mit deinem Konto verbunden.']);
+            ->assertSessionHas('hub_status', ['tone' => 'ok', 'text' => 'Der nothing-to-do hub ist jetzt mit deinem Konto verbunden.']);
 
         $this->assertSame('42', $user->fresh()->hub_sub);
         $this->assertAuthenticatedAs($user);
@@ -261,7 +261,7 @@ class AccountLinkingTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->post('/auth/hub/disconnect')->assertSessionHas('hub_status', ['tone' => 'error', 'text' => 'Dein Konto ist gar nicht mit nothing-to-do verbunden.']);
+        $this->actingAs($user)->post('/auth/hub/disconnect')->assertSessionHas('hub_status', ['tone' => 'error', 'text' => 'Dein Konto ist gar nicht mit dem nothing-to-do hub verbunden.']);
     }
 
     public function test_conflicts_carry_a_reason_for_apps_that_want_to_react(): void

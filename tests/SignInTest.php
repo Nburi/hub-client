@@ -7,7 +7,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use NothingToDo\HubClient\Exceptions\AccountConflict;
 use NothingToDo\HubClient\HubAccounts;
 
-/** "Mit nothing-to-do anmelden" from the app's side (auth.md steps 2, 5 and 6). */
+/** "Mit nothing-to-do hub anmelden" from the app's side (auth.md steps 2, 5 and 6). */
 class SignInTest extends TestCase
 {
     public function test_redirect_goes_to_the_hub_with_pkce(): void
@@ -67,7 +67,7 @@ class SignInTest extends TestCase
 
     public function test_cancelled_or_broken_sign_in_goes_back_to_login_with_a_message(): void
     {
-        $this->get('/auth/hub/callback?error=access_denied')->assertRedirect('/login')->assertSessionHas('status', 'Die Anmeldung über nothing-to-do wurde abgebrochen.');
+        $this->get('/auth/hub/callback?error=access_denied')->assertRedirect('/login')->assertSessionHas('status', 'Die Anmeldung über den nothing-to-do hub wurde abgebrochen.');
         $this->get('/auth/hub/callback?code=abc&state=wrong')->assertRedirect('/login')->assertSessionHas('status');
         $this->assertGuest();
     }

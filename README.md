@@ -1,6 +1,6 @@
 # nothing-to-do/hub-client
 
-Bindet eine Laravel-App an den nothing-to-do hub an: **Anmelden mit nothing-to-do**, **Manifest**,
+Bindet eine Laravel-App an den nothing-to-do hub an: **Anmelden mit nothing-to-do hub**, **Manifest**,
 **Widget-Endpunkte**, **Ereignisse senden** und **Senken** (Daten aus anderen Apps annehmen).
 Protokoll (v0.1) und Leitfaden für Entwickler: im Hub-Repository unter `docs/protocol/` und `docs/developers.md`.
 
@@ -112,16 +112,16 @@ anderen Request – der Hub sagt nur, **wer** fragt, nicht **was** er darf.
 Fehler: Validierung wie gewohnt (422, `errors.{feld}`) – der Hub zeigt sie unter dem Feld.
 Erfolg einer Aktion: `{ "toast": "Gespeichert", "refresh": ["next-tests"] }`.
 
-### 5. Anmelden mit nothing-to-do (1 Min., Stufe 3)
+### 5. Anmelden mit nothing-to-do hub (1 Min., Stufe 3)
 
 Die Routen sind schon da: `/auth/hub/redirect` (anmelden), `/auth/hub/connect` (verbinden), `/auth/hub/callback`
 (Rückkehr vom Hub) und `POST /auth/hub/disconnect` (trennen). Auf der Login-Seite:
 
 ```blade
-@include('hub-client::sign-in')   {{-- "Mit nothing-to-do anmelden", nur wenn ein Hub eingerichtet ist --}}
+@include('hub-client::sign-in')   {{-- "Mit nothing-to-do hub anmelden", nur wenn ein Hub eingerichtet ist --}}
 ```
 
-Oder mit eigenem Aussehen: `@if (Hub::signInAvailable()) <a href="{{ route('hub-client.redirect') }}">Mit nothing-to-do anmelden</a> @endif`.
+Oder mit eigenem Aussehen: `@if (Hub::signInAvailable()) <a href="{{ route('hub-client.redirect') }}">Mit nothing-to-do hub anmelden</a> @endif`.
 **Ohne eingerichteten Hub zeigt die App keinen Knopf und kein Wort über `HUB_URL` oder `.env`** – `signInAvailable()` ist
 dafür da. Die Routen liegen unter `/auth/hub/*`, damit ein eigenes `/oauth/*` (z. B. Passport) unberührt bleibt.
 
@@ -129,7 +129,7 @@ dafür da. Die Routen liegen unter `/auth/hub/*`, damit ein eigenes `/oauth/*` (
 
 1. Gibt es schon ein Konto mit dieser `hub_sub`, ist es das.
 2. Gehört die E-Mail-Adresse des Hubs zu einem anderen Konto, wird **nicht verknüpft**, sondern abgelehnt, mit dem Hinweis
-   „Melde dich damit an und verbinde nothing-to-do danach in den Kontoeinstellungen.“ Grund: Bei offener Registrierung
+   „Melde dich damit an und verbinde den nothing-to-do hub danach in den Kontoeinstellungen.“ Grund: Bei offener Registrierung
    könnte sonst jemand `opfer@…` zuerst registrieren und behielte das Passwort zu dem Konto, in dem später die Daten des
    Opfers landen.
 3. Sonst wird ein neues Konto angelegt (`accounts.create`), mit bestätigter E-Mail, wenn der Hub sie bestätigt.
@@ -281,7 +281,7 @@ Zugangsdaten wie das Melden von Ereignissen.
 ### 9. Abmelden: erst die App, dann (auf Wunsch) der Hub
 
 Wer sich über den Hub angemeldet hat, soll sich beim Abmelden auch im Hub abmelden **können** – auf einem gemeinsamen
-Computer kommt sonst die nächste Person mit einem Klick in sein Konto. Der Hub fragt dann nach („Auch im Hub abmelden?“):
+Computer kommt sonst die nächste Person mit einem Klick in sein Konto. Der Hub fragt dann nach („Auch im nothing-to-do hub abmelden?“):
 
 ```php
 public function destroy(Request $request)

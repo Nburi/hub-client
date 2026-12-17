@@ -188,7 +188,7 @@ class FamilyAppsTest extends TestCase
         $html = view('hub-client::family-apps', ['user' => $this->person()])->render();
 
         $this->assertStringContainsString('<nav class="hub-family" aria-label="Deine Apps">', $html);
-        $this->assertStringContainsString('href="'.self::HUB.'/dashboard">Zum Hub</a>', $html);
+        $this->assertStringContainsString('href="'.self::HUB.'/dashboard">Zum nothing-to-do hub</a>', $html);
         $this->assertStringContainsString('hub-family__item is-current', $html);
         $this->assertStringContainsString('aria-current="page"', $html);
         $this->assertStringContainsString('--hub-accent: #0B6F79; --hub-accent-dark: #5FB8C1', $html);

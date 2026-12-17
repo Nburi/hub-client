@@ -105,7 +105,7 @@ class LogoutAndPartialsTest extends TestCase
 
         $html = view('hub-client::sign-in')->render();
 
-        $this->assertStringContainsString('class="hub-sign-in" href="'.route('hub-client.redirect').'">Mit nothing-to-do anmelden</a>', $html);
+        $this->assertStringContainsString('class="hub-sign-in" href="'.route('hub-client.redirect').'">Mit nothing-to-do hub anmelden</a>', $html);
     }
 
     public static function unconfigured(): array
@@ -135,7 +135,7 @@ class LogoutAndPartialsTest extends TestCase
     {
         $html = view('hub-client::account', ['user' => User::factory()->create(), 'return' => '/einstellungen'])->render();
 
-        $this->assertStringContainsString('Noch nicht mit nothing-to-do verbunden.', $html);
+        $this->assertStringContainsString('Noch nicht mit dem nothing-to-do hub verbunden.', $html);
         $this->assertStringContainsString(route('hub-client.connect', ['return' => '/einstellungen']), str_replace('&amp;', '&', $html));
         $this->assertStringNotContainsString('<form', $html);
     }
@@ -144,11 +144,11 @@ class LogoutAndPartialsTest extends TestCase
     {
         $html = view('hub-client::account', ['user' => User::factory()->create(['hub_sub' => '42']), 'return' => '/einstellungen'])->render();
 
-        $this->assertStringContainsString('Verbunden mit nothing-to-do.', $html);
+        $this->assertStringContainsString('Verbunden mit dem nothing-to-do hub.', $html);
         $this->assertStringContainsString('action="'.route('hub-client.disconnect').'"', $html);
         $this->assertStringContainsString('name="_token"', $html);
         $this->assertStringContainsString('name="return" value="/einstellungen"', $html);
-        $this->assertStringContainsString('Von nothing-to-do trennen', $html);
+        $this->assertStringContainsString('Von nothing-to-do hub trennen', $html);
     }
 
     public function test_the_account_partial_asks_for_a_password_first_when_there_is_none(): void
