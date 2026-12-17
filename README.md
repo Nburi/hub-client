@@ -167,7 +167,7 @@ vom Hub trennen, bevor sie eines festgelegt hat (`HubAccounts::markPasswordSet()
 die Person landet (`auth_routes.login` bei Fehlern beim Anmelden, `return` beim Verbinden). Die Texte stehen in
 `resources/lang/{de,de_CH,en}/messages.php` (Laravel fällt von `de_CH` nicht auf `de` zurück, darum gibt es beide) und lassen sich mit
 `php artisan vendor:publish --tag=hub-client-lang` ändern. Ein abgebrochenes **Verbinden** meldet sich anders als ein abgebrochenes Anmelden
-(`cancelled_connect`, `failed_connect`).
+(`cancelled_connect`, `failed_connect`). Die Texte folgen `app()->getLocale()`: Eine App mit deutscher Oberfläche setzt `APP_LOCALE=de` (oder `de_CH`), sonst kommen die englischen mitten in deutsche Seiten.
 
 **Verbinden und trennen** in den Kontoeinstellungen – eine angemeldete Person verbindet ihr Konto mit dem Hub (sie beweist
 damit, dass ihr das lokale Konto gehört; die E-Mail spielt keine Rolle) oder trennt es wieder:
