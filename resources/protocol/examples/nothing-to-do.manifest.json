@@ -4,7 +4,7 @@
     "id": "nothing-to-do",
     "name": "nothing-to-do",
     "description": "Aufgaben, Board, Wochenplan und Fokus-Sessions.",
-    "start_url": "https://nothing-to-do.deine-domain.ch/",
+    "start_url": "https://nothing-to-do.deine-domain.ch/board",
     "icons": [
       {
         "src": "/icons/icon-512.png",
@@ -26,8 +26,8 @@
     {
       "id": "deadlines",
       "type": "agenda",
-      "title": "Fristen",
-      "description": "Aufgaben mit fester oder weicher Frist in den nächsten Tagen",
+      "title": "Deadlines",
+      "description": "Was in den nächsten zwei Wochen fällig ist: „Muss bis“ und „Wäre schön bis“",
       "sizes": [
         "m",
         "l"
@@ -36,9 +36,9 @@
         "url": "/api/hub/widgets/deadlines",
         "refresh": 300
       },
-      "link": "/board",
+      "link": "/board?due=1",
       "empty": {
-        "text": "Keine Fristen in Sicht.",
+        "text": "Keine Deadlines in den nächsten zwei Wochen.",
         "action": {
           "label": "Zum Board",
           "href": "/board"
@@ -46,10 +46,39 @@
       }
     },
     {
+      "id": "open",
+      "type": "checklist",
+      "title": "Offene To-Dos",
+      "description": "Was in der Inbox und bei den To-Dos wartet, zum Abhaken",
+      "sizes": [
+        "s",
+        "m"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/open",
+        "refresh": 120
+      },
+      "link": "/board?open=todos",
+      "empty": {
+        "text": "Nichts offen. Neues erfasst du unten oder im Board.",
+        "action": {
+          "label": "Zum Board",
+          "href": "/board"
+        }
+      },
+      "actions": {
+        "toggle": {
+          "url": "/api/hub/widgets/open/{id}/done",
+          "method": "PUT",
+          "undo": true
+        }
+      }
+    },
+    {
       "id": "today",
       "type": "checklist",
       "title": "Heute",
-      "description": "Was du dir für heute vorgenommen hast",
+      "description": "Was heute fällig oder für heute vorgemerkt ist",
       "sizes": [
         "s",
         "m"
@@ -60,7 +89,7 @@
       },
       "link": "/board",
       "empty": {
-        "text": "Für heute ist nichts markiert.",
+        "text": "Heute ist nichts fällig. Deine offenen To-Dos stehen bei „Offene To-Dos“.",
         "action": {
           "label": "Zum Board",
           "href": "/board"
@@ -78,7 +107,7 @@
       "id": "capture",
       "type": "form",
       "title": "Schnell erfassen",
-      "description": "Ein Gedanke, ein Satz – er landet im Eingang und wird später sortiert",
+      "description": "Ein Gedanke, ein Satz – er landet in der Inbox und wird später sortiert",
       "sizes": [
         "s",
         "m"
@@ -87,7 +116,7 @@
         "submit": {
           "url": "/api/hub/widgets/capture",
           "method": "POST",
-          "label": "In den Eingang",
+          "label": "In die Inbox",
           "fields": [
             {
               "name": "title",
@@ -96,6 +125,27 @@
               "required": true,
               "max": 200,
               "placeholder": "z. B. Turnsack mitnehmen"
+            },
+            {
+              "name": "due",
+              "label": "Deadline",
+              "input": "date",
+              "help": "Optional"
+            },
+            {
+              "name": "due_kind",
+              "label": "Art",
+              "input": "select",
+              "options": [
+                {
+                  "value": "hard",
+                  "label": "Muss bis"
+                },
+                {
+                  "value": "soft",
+                  "label": "Wäre schön bis"
+                }
+              ]
             }
           ]
         }
@@ -107,7 +157,7 @@
       {
         "resource": "deadline",
         "shape": "dated-item",
-        "label": "Fristen",
+        "label": "Deadlines",
         "kinds": [
           "deadline"
         ],
@@ -127,7 +177,7 @@
       {
         "sink": "inbox",
         "shape": "task",
-        "label": "Eingang",
+        "label": "Inbox",
         "url": "/api/hub/sinks/inbox"
       },
       {

@@ -6,6 +6,7 @@ Versionen sind Git-Tags auf `Nburi/hub-client`. `^0.2` nimmt Korrekturen, aber k
 
 Fixes from the first run with all four apps. Compatible: no key, route or class was removed.
 
+- **Example manifest `nothing-to-do`** follows the app's real manifest (app PR #62): new widget `open`, capture fields `due` and `due_kind`, words "Deadlines", "Inbox" and "In die Inbox", `start_url` `/board`.
 - **A hub-only account can no longer lock itself out when the app creates accounts itself.** `HubAccounts::createUsing()` accounts now get
   `hub_password_unset = true` from the package (if the column exists), so "disconnect" asks for a real password first.
 - **`VerifyHubRequest`:** a token php-jwt cannot read (`DomainException`, `InvalidArgumentException`) is a 401, no longer a 500.
