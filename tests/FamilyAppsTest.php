@@ -217,4 +217,29 @@ class FamilyAppsTest extends TestCase
         $this->assertStringContainsString('&lt;script&gt;', $html);
         $this->assertStringContainsString('&quot;2&quot;', $html);
     }
+
+    public function test_a_hub_that_stops_knowing_a_person_replaces_the_last_known_list(): void
+    {
+        $robin = $this->person();
+        Http::fake([self::LAUNCHER => Http::sequence()->push($this->answer())->push(['message' => 'not yours'], 403)->push(null, 500)]);
+
+        $this->assertCount(2, Hub::familyApps($robin));
+
+        $this->travel(2)->minutes(); // the good answer is no longer fresh (60 seconds)
+        $this->assertSame([], Hub::familyApps($robin), 'the hub no longer knows this person: nothing to show');
+
+        $this->travel(1)->minutes(); // the "I don't know you" answer is only kept for a few seconds
+        $this->assertSame([], Hub::familyApps($robin), 'a hub that is down now must not bring the old list back');
+    }
+
+    public function test_the_unknown_person_answer_is_short_lived_so_a_new_connection_shows_up_soon(): void
+    {
+        $robin = $this->person();
+        Http::fake([self::LAUNCHER => Http::sequence()->push(['message' => 'not yours'], 403)->push($this->answer())]);
+
+        $this->assertSame([], Hub::familyApps($robin));
+
+        $this->travel(30)->seconds();
+        $this->assertCount(2, Hub::familyApps($robin));
+    }
 }

@@ -16,7 +16,8 @@ use RuntimeException;
  * Sends a batch of CloudEvents to POST {hub}/api/v1/events.
  *
  * Hub down or 5xx → retried after 1 min, 5 min, 30 min, 2 h, 6 h, 24 h (same rhythm as the
- * hub's own deliveries). 4xx means the event itself is wrong → logged, not retried.
+ * hub's own deliveries); when the hub says how long to wait (`Retry-After` on 429/503), at least that long.
+ * 4xx means the event itself is wrong → logged, not retried.
  * Never throws into a web request: on the sync queue a failure is only logged (K2).
  */
 class SendEvents implements ShouldQueue
@@ -57,7 +58,7 @@ class SendEvents implements ShouldQueue
         }
 
         if ($response->serverError() || $response->status() === 429 || $response->status() === 401) {
-            $this->retryLater("hub answered {$response->status()}");
+            $this->retryLater("hub answered {$response->status()}", self::retryAfter($response->header('Retry-After')));
 
             return;
         }
@@ -70,7 +71,20 @@ class SendEvents implements ShouldQueue
         ]);
     }
 
-    private function retryLater(string $reason): void
+    /** `Retry-After` is a number of seconds or a date; null when absent or unreadable. At most a day. */
+    private static function retryAfter(?string $header): ?int
+    {
+        $header = trim((string) $header);
+        if ($header === '') {
+            return null;
+        }
+
+        $seconds = ctype_digit($header) ? (int) $header : ((($at = strtotime($header)) !== false) ? $at - time() : null);
+
+        return $seconds === null ? null : max(0, min($seconds, 86400));
+    }
+
+    private function retryLater(string $reason, ?int $atLeast = null): void
     {
         if ($this->job === null || $this->job->getConnectionName() === 'sync') {
             Log::warning("nothing-to-do hub: events not sent ({$reason}). Use a real queue so they are retried.");
@@ -84,6 +98,6 @@ class SendEvents implements ShouldQueue
             return;
         }
 
-        $this->release($this->backoff()[$this->attempts() - 1] ?? 86400);
+        $this->release(max($this->backoff()[$this->attempts() - 1] ?? 86400, $atLeast ?? 0));
     }
 }

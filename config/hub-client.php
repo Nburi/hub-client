@@ -68,7 +68,9 @@ return [
 
     // The app switcher (Hub::familyApps(), docs/protocol/launcher.md). All in seconds.
     'launcher' => [
-        'cache_seconds' => 300,
+        'cache_seconds' => 60,
+        // How long "the hub doesn't know this person" is remembered (a person who connects a moment later should see the switcher soon).
+        'empty_seconds' => 15,
         // How long the last known list is still shown when the hub can't be asked.
         'stale_seconds' => 86400,
         // Time limit for asking the hub while a page is being built.

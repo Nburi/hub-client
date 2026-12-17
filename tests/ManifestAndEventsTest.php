@@ -136,4 +136,26 @@ class ManifestAndEventsTest extends TestCase
         Http::assertSent(fn ($r) => $r->url() === self::HUB.'/oauth/token' && $r['grant_type'] === 'client_credentials' && $r['scope'] === 'events:publish');
         Http::assertSent(fn ($r) => $r->url() === self::HUB.'/api/v1/events' && $r->hasHeader('Authorization', 'Bearer cc-token'));
     }
+
+    public function test_a_retry_after_from_the_hub_is_respected_when_it_is_longer_than_our_own_rhythm(): void
+    {
+        Http::fake([self::HUB.'/*' => Http::response(null, 429, ['Retry-After' => '900'])]);
+        $job = (new SendEvents([Hub::event('goal.deleted', 'goal', 1, 1, null)]))->withFakeQueueInteractions();
+
+        $job->handle();
+
+        $job->assertReleased(900);
+    }
+
+    public function test_a_short_or_unreadable_retry_after_never_shortens_our_own_rhythm(): void
+    {
+        foreach (['5', 'soon', ''] as $header) {
+            Http::fake([self::HUB.'/*' => Http::response(null, 503, ['Retry-After' => $header])]);
+            $job = (new SendEvents([Hub::event('goal.deleted', 'goal', 1, 1, null)]))->withFakeQueueInteractions();
+
+            $job->handle();
+
+            $job->assertReleased(60);
+        }
+    }
 }

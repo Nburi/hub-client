@@ -118,7 +118,7 @@ class HubClient
      *
      * Empty without a hub, without a hub connection of this person, or when the hub can't be asked –
      * then the last known list (up to a day old) is shown instead. Cached per person for
-     * `launcher.cache_seconds`; after a failure the hub isn't asked again for `launcher.retry_after`
+     * `launcher.cache_seconds` (an answer "I don't know this person" only for `launcher.empty_seconds`); after a failure the hub isn't asked again for `launcher.retry_after`
      * seconds, so a down hub costs a page at most one short wait. Never throws.
      *
      * @return list<array{id: string, name: string, short_name: ?string, start_url: string, icon_url: ?string, accent: ?string, accent_dark: ?string, current: bool}>
@@ -241,10 +241,19 @@ class HubClient
             return $this->hubDown($stale);
         }
 
-        // 403/404 and the like: the hub doesn't know this person for this app. Nothing to show, nothing to retry soon.
-        $apps = $response->successful() ? $this->cleanFamilyApps((array) $response->json('apps', [])) : [];
+        // 403/404 and the like: the hub doesn't know this person for this app (not connected there, or disconnected).
+        // Nothing to show. Remembered only briefly, so a connection made a moment later shows up quickly, and it
+        // replaces the last known list: that list is no longer true.
+        if (! $response->successful()) {
+            Cache::put($key, [], (int) config('hub-client.launcher.empty_seconds', 15));
+            Cache::forget("{$key}:stale");
 
-        Cache::put($key, $apps, (int) config('hub-client.launcher.cache_seconds', 300));
+            return [];
+        }
+
+        $apps = $this->cleanFamilyApps((array) $response->json('apps', []));
+
+        Cache::put($key, $apps, (int) config('hub-client.launcher.cache_seconds', 60));
         Cache::put("{$key}:stale", $apps, (int) config('hub-client.launcher.stale_seconds', 86400));
 
         return $apps;
