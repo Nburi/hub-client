@@ -18,6 +18,7 @@ Fixes from the first run with all four apps. Compatible: no key, route or class 
   replaces the last known list; connecting or signing in forgets the cached list at once.
 - **`SendEvents`** honours `Retry-After` on 429/503 (as a minimum, at most a day).
 - **`phpseclib/phpseclib: ^4.0.4`** is required: 4.0.2 and older carry three high advisories; Socialite 5.33 only allows ^4.0 anyway.
+- The `widget-stat` schema accepts `{"value": null}` (nothing to count; the hub then shows the widget's empty text and action).
 - **Schemas inside the package:** `resources/protocol/{schemas,examples}` and `NothingToDo\HubClient\Protocol::schemas()/examples()`, so an app's
   tests need no hub checkout next to them (the hub repository tests that the copy equals `protocol/`).
 - README: when a manifest advertises `auth` (only with `HUB_CLIENT_ID`; declare it yourself for the first connect), the `de_CH` locale, the account creator marker.
