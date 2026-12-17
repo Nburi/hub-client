@@ -135,7 +135,7 @@ class LogoutAndPartialsTest extends TestCase
     {
         $html = view('hub-client::account', ['user' => User::factory()->create(), 'return' => '/einstellungen'])->render();
 
-        $this->assertStringContainsString('Noch nicht mit dem nothing-to-do hub verbunden.', $html);
+        $this->assertStringContainsString('Nicht mit dem nothing-to-do hub verbunden.', $html);
         $this->assertStringContainsString(route('hub-client.connect', ['return' => '/einstellungen']), str_replace('&amp;', '&', $html));
         $this->assertStringNotContainsString('<form', $html);
     }
@@ -160,5 +160,34 @@ class LogoutAndPartialsTest extends TestCase
         $this->assertStringNotContainsString('<form', $html);
         $this->assertStringContainsString('Lege zuerst ein Passwort fest', $html);
         $this->assertStringContainsString('href="/passwort-festlegen">Passwort festlegen</a>', $html);
+    }
+
+    public function test_swiss_german_apps_get_the_german_words(): void
+    {
+        // Laravel does not fall back from de_CH to de: the package ships the locale itself.
+        app()->setLocale('de_CH');
+
+        $this->assertSame('Mit nothing-to-do hub anmelden', __('hub-client::messages.sign_in'));
+        $this->assertSame('Passwort festlegen', __('hub-client::messages.set_password'));
+    }
+
+    public function test_the_account_partial_says_that_disconnecting_works_at_once_and_can_be_undone(): void
+    {
+        $user = User::factory()->create(['hub_sub' => '42']);
+
+        $html = view('hub-client::account', ['user' => $user, 'return' => '/einstellungen'])->render();
+
+        $this->assertStringContainsString('Von nothing-to-do hub trennen', $html);
+        $this->assertStringContainsString('Das wirkt sofort. Verbinden kannst du ihn jederzeit mit einem Klick wieder.', $html);
+    }
+
+    public function test_the_account_partial_after_disconnecting_does_not_sound_like_something_is_missing(): void
+    {
+        $user = User::factory()->create();
+
+        $html = view('hub-client::account', ['user' => $user, 'return' => '/einstellungen'])->render();
+
+        $this->assertStringContainsString('Nicht mit dem nothing-to-do hub verbunden.', $html);
+        $this->assertStringNotContainsString('Noch nicht', $html);
     }
 }

@@ -76,7 +76,7 @@ class WidgetAuthTest extends TestCase
 
         $this->withToken($this->hubJwt(['sub' => '999']))->getJson('/api/hub/widgets/whoami')
             ->assertForbidden()
-            ->assertJsonPath('message', 'This hub account is not linked here yet. Sign in once with nothing-to-do.');
+            ->assertJsonPath('message', 'This hub account is not linked here yet. Open the app once and sign in with the nothing-to-do hub.');
     }
 
     public function test_refusals_explain_themselves_in_english(): void
@@ -137,5 +137,16 @@ class WidgetAuthTest extends TestCase
         }
 
         $this->fail('The token was accepted.');
+    }
+
+    public function test_a_token_the_jwt_library_cannot_even_read_is_a_401_not_a_500(): void
+    {
+        // php-jwt throws DomainException / InvalidArgumentException (not UnexpectedValueException) for some broken tokens and keys.
+        foreach ([new \DomainException('Algorithm not supported'), new \InvalidArgumentException('Key may not be empty')] as $error) {
+            $this->mock(\NothingToDo\HubClient\HubTokenVerifier::class)->shouldReceive('verify')->once()->andThrow($error);
+
+            $this->withToken('aaa.bbb.ccc')->getJson('/api/hub/widgets/whoami')
+                ->assertUnauthorized()->assertJsonPath('message', 'The access token from the hub is invalid.');
+        }
     }
 }

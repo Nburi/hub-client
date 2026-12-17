@@ -275,4 +275,57 @@ class AccountLinkingTest extends TestCase
             $this->assertSame(AccountConflict::NOT_CONNECTED, $e->reason);
         }
     }
+
+    public function test_an_account_made_by_the_apps_own_creator_still_counts_as_password_never_chosen(): void
+    {
+        // The app creates hub accounts its own way and stores a random password (not null): the marker must still be set.
+        HubAccounts::createUsing(fn (SocialiteUser $hubUser) => User::factory()->make(['email' => $hubUser->getEmail(), 'password' => bcrypt('random-nobody-knows')]));
+
+        try {
+            $this->login('77', 'new@example.test')->assertRedirect('/');
+
+            $user = User::where('email', 'new@example.test')->firstOrFail();
+            $this->assertTrue((bool) $user->hub_password_unset);
+            $this->assertFalse(HubAccounts::hasLocalPassword($user), 'a hub-only person must set a password before disconnecting');
+            $this->actingAs($user)->post('/auth/hub/disconnect')->assertSessionHas('hub_status.tone', 'error');
+        } finally {
+            HubAccounts::createUsing(null);
+        }
+    }
+
+    public function test_a_cancelled_connect_says_connecting_was_cancelled_not_signing_in(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $this->startHubLogin('/auth/hub/connect?return=/einstellungen');
+
+        $this->get('/auth/hub/callback?error=access_denied')
+            ->assertRedirect('/einstellungen')
+            ->assertSessionHas('hub_status', ['tone' => 'error', 'text' => 'Das Verbinden mit dem nothing-to-do hub wurde abgebrochen. An deinem Konto hat sich nichts geändert.']);
+        $this->assertNull($user->fresh()->hub_sub);
+    }
+
+    public function test_a_cancelled_sign_in_keeps_its_own_words(): void
+    {
+        $this->startHubLogin();
+
+        $this->get('/auth/hub/callback?error=access_denied')
+            ->assertRedirect('/login')
+            ->assertSessionHas('hub_status', ['tone' => 'error', 'text' => 'Die Anmeldung über den nothing-to-do hub wurde abgebrochen.']);
+    }
+
+    public function test_connecting_and_signing_in_forget_a_stale_empty_app_list(): void
+    {
+        // The hub did not know this person a moment ago (an empty list is cached): after connecting, the switcher must not wait for it to expire.
+        $key = 'hub-client:family:'.md5(\NothingToDo\HubClient\Facades\Hub::url().'|42');
+        \Illuminate\Support\Facades\Cache::put($key, [], 300);
+
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $state = $this->startHubLogin('/auth/hub/connect');
+        $this->fakeHubLogin($this->hubUserinfo('42', 'x@example.test'));
+        $this->get("/auth/hub/callback?code=abc&state={$state}")->assertRedirect();
+
+        $this->assertFalse(\Illuminate\Support\Facades\Cache::has($key));
+    }
 }

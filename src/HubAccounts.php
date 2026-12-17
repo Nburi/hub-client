@@ -24,6 +24,9 @@ use NothingToDo\HubClient\Exceptions\AccountConflict;
  *     (email_verified) AND the local account's own address is verified too
  *  3. otherwise a new account (if the app lets hub logins create accounts)
  *
+ * `createUsing()` is for apps that create accounts their own way; the package still marks such an account as
+ * "password never chosen" ({@see markPasswordUnchosen()}), so it can't be disconnected before a password is set.
+ *
  * A person who is already signed in connects their hub account with {@see connect()} – they prove
  * they own the local account, so no email is involved. {@see disconnect()} only works for a
  * person who has a password of their own, otherwise they would lock themselves out.
@@ -92,7 +95,7 @@ class HubAccounts
     }
 
     /**
-     * "Mit nothing-to-do anmelden": the local user for this hub login.
+     * "Mit nothing-to-do hub anmelden": the local user for this hub login.
      *
      * @throws AccountConflict when the login must not be matched to an account (see class doc)
      */
@@ -113,6 +116,7 @@ class HubAccounts
             }
 
             $existing->forceFill([self::column() => $sub])->save();
+            Facades\Hub::forgetFamilyApps($sub);
 
             return $existing;
         }
@@ -122,7 +126,11 @@ class HubAccounts
         }
 
         $user = self::$creator ? (self::$creator)($hubUser) : self::newUser($hubUser);
+        if (self::$creator) {
+            self::markPasswordUnchosen($user);
+        }
         $user->forceFill([self::column() => $sub])->save();
+        Facades\Hub::forgetFamilyApps($sub);
 
         return $user;
     }
@@ -153,6 +161,7 @@ class HubAccounts
         }
 
         $user->forceFill([self::column() => $sub])->save();
+        Facades\Hub::forgetFamilyApps($sub);
     }
 
     /**
@@ -221,6 +230,19 @@ class HubAccounts
             && $existing->getAttribute(self::column()) === null
             && $verifiedColumn !== ''
             && $existing->getAttribute($verifiedColumn) !== null;
+    }
+
+    /**
+     * An account a hub login created has no password its person chose, whatever the app's creator stored in the
+     * password column. Without the marker a hub-only person could "disconnect" and lock themselves out.
+     */
+    private static function markPasswordUnchosen(Model $user): void
+    {
+        $marker = (string) config('hub-client.accounts.password_unset_column', 'hub_password_unset');
+
+        if ($marker !== '' && Schema::hasColumn($user->getTable(), $marker) && ! $user->getAttribute($marker)) {
+            $user->forceFill([$marker => true]);
+        }
     }
 
     /** Default for a new account: name and email from the hub, a password nobody knows. */

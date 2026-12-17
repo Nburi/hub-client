@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirect;
 use Throwable;
 
 /**
- * "Mit nothing-to-do anmelden", "verbinden" and "trennen" (docs/family.md):
+ * "Mit nothing-to-do hub anmelden", "verbinden" and "trennen" (docs/family.md):
  *
  *   GET  /auth/hub/redirect    sign in (guest)
  *   GET  /auth/hub/connect     connect the hub account to the signed-in account (?return=/einstellungen)
@@ -53,7 +53,7 @@ class HubAuthController
         $back = $connecting && $request->user() ? ($return ?? $home) : $login;
 
         if ($request->has('error')) {
-            return self::say(redirect($back), 'error', __('hub-client::messages.cancelled'));
+            return self::say(redirect($back), 'error', __($connecting ? 'hub-client::messages.cancelled_connect' : 'hub-client::messages.cancelled'));
         }
 
         try {
@@ -62,7 +62,7 @@ class HubAuthController
         } catch (Throwable $e) {
             Log::warning('nothing-to-do hub sign-in failed: '.$e->getMessage());
 
-            return self::say(redirect($back), 'error', __('hub-client::messages.failed'));
+            return self::say(redirect($back), 'error', __($connecting ? 'hub-client::messages.failed_connect' : 'hub-client::messages.failed'));
         }
 
         try {

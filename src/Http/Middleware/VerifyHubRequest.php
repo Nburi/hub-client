@@ -3,9 +3,11 @@
 namespace NothingToDo\HubClient\Http\Middleware;
 
 use Closure;
+use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use NothingToDo\HubClient\HubAccounts;
 use NothingToDo\HubClient\HubTokenVerifier;
 use RuntimeException;
@@ -36,7 +38,8 @@ class VerifyHubRequest
         if (substr_count($token, '.') === 2) {
             try {
                 $claims = $this->verifier->verify($token);
-            } catch (UnexpectedValueException $e) {
+            } catch (UnexpectedValueException|DomainException|InvalidArgumentException $e) {
+                // php-jwt throws DomainException/InvalidArgumentException for a token it can't even read (wrong shape, unknown algorithm).
                 return $this->deny(401, 'The access token from the hub is invalid.', $e->getMessage());
             } catch (RuntimeException $e) {
                 Log::warning('nothing-to-do hub: '.$e->getMessage());
@@ -46,7 +49,7 @@ class VerifyHubRequest
 
             $user = HubAccounts::findBySub((string) ($claims['sub'] ?? ''));
             if (! $user) {
-                return $this->deny(403, 'This hub account is not linked here yet. Sign in once with nothing-to-do.');
+                return $this->deny(403, 'This hub account is not linked here yet. Open the app once and sign in with the nothing-to-do hub.');
             }
         } else {
             $expected = (string) config('hub-client.api_token');

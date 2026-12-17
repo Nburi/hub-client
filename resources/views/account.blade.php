@@ -25,10 +25,11 @@
                     @endisset
                     <button type="submit" class="hub-account__disconnect">{{ __('hub-client::messages.disconnect') }}</button>
                 </form>
+                <p class="hub-account__note">{{ __('hub-client::messages.disconnect_hint') }}</p>
             @else
                 <p class="hub-account__hint">{{ __('hub-client::messages.needs_password') }}</p>
                 @isset($setPasswordUrl)
-                    <a class="hub-account__set-password" href="{{ $setPasswordUrl }}">Passwort festlegen</a>
+                    <a class="hub-account__set-password" href="{{ $setPasswordUrl }}">{{ __('hub-client::messages.set_password') }}</a>
                 @endisset
             @endif
         @else
