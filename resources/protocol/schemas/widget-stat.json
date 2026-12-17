@@ -4,13 +4,16 @@
   "title": "Data for widget type stat",
   "type": "object",
   "required": [
-    "value",
-    "label"
+    "value"
   ],
   "additionalProperties": false,
   "properties": {
     "value": {
       "oneOf": [
+        {
+          "type": "null",
+          "description": "Nothing to count: the hub shows the widget's empty text and action from the manifest."
+        },
         {
           "type": "number"
         },
@@ -65,5 +68,24 @@
         "danger"
       ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "value": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "else": {
+        "required": [
+          "label"
+        ]
+      }
+    }
+  ]
 }

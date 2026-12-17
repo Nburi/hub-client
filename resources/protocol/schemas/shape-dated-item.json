@@ -34,7 +34,8 @@
         {
           "format": "date-time"
         }
-      ]
+      ],
+      "description": "A date without a time is the last day itself (inclusive, unlike DTEND in iCalendar): start 2026-12-01, end 2026-12-03 are three days. A time without an offset counts as Europe/Zurich wall-clock time."
     },
     "all_day": {
       "type": "boolean"
