@@ -21,6 +21,8 @@ keeps working as before (the new middleware does nothing until the hub signs som
   - New migration `add_hub_logged_out_at_to_users_table` (additive, nullable). **Apps must publish and run it** (README 9).
   - `HubTokenVerifier::decodeSigned()` (signature, `exp`, key rotation; no claim check) is public now; `verify()` uses it, behaviour unchanged.
 - **`dated-item.done`** (optional boolean): the source app sets it when the item is done; receivers show it struck through or muted and never change it.
+- **`done` in the `agenda` widget items** (optional boolean, `widget-agenda.json`): the hub strikes the entry through, no longer calls it overdue, and says "In <source> erledigt" in the thread.
+- **`GET /auth/hub/redirect?return=/path`**: after the hub sign-in the person lands on that page (same rules as `return` of `/connect`: only a path on the app). The hub's "Öffnen" links use it, so a person without a session in the app opens the page, not the sign-in form. Apps that ignore it (0.2) land on their start page.
 - Config `logout.backchannel.*` (`enabled`, `path`, `column`, `max_age`, `push_middleware`, `guard`). Every key has a default, so a published config of 0.2 keeps working.
 
 ## 0.2.1 (not tagged; contained in 0.3.0)

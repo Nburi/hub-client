@@ -59,6 +59,10 @@
           "all_day": {
             "type": "boolean"
           },
+          "done": {
+            "type": "boolean",
+            "description": "The source app says the entry is done. The hub shows it struck through and no longer calls it overdue. Missing means not done."
+          },
           "href": {
             "type": "string",
             "maxLength": 2000,
