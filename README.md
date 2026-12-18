@@ -19,7 +19,7 @@ App-Wechsler, Abmelden. Dieses Paket liefert dafür die Bausteine – Abschnitte
 
 ### 1. Installieren (2 Min.)
 
-Das Paket liegt öffentlich auf GitHub (`Nburi/hub-client`). In der `composer.json` deiner App:
+Das Paket liegt öffentlich auf GitHub (`Nburi/hub-client`). Bis `v0.3.0` getaggt ist, nimmst du den Zweig `0.3.x` (`^0.3@dev`); danach genügt `^0.3`. In der `composer.json` deiner App:
 
 ```json
 "repositories": [
@@ -32,15 +32,18 @@ kannst du lokal stattdessen `{ "type": "path", "url": "../nothing-to-do_hub/pack
 verwenden – committe das aber nicht, sonst scheitert `composer install` auf dem Server.
 
 ```bash
-composer require nothing-to-do/hub-client:^0.2
+composer require nothing-to-do/hub-client:^0.3@dev   # ab v0.3.0: ^0.3
 php artisan vendor:publish --tag=hub-client-config
 php artisan vendor:publish --tag=hub-client-migrations
 php artisan migrate
 ```
 
-Die Migrationen ergänzen `users.hub_sub` (nullable) und `users.hub_password_unset` (boolean, Standard `false`) – nichts geht
-verloren, beide sind mehrfach ausführbar. Füge die Spalten **nicht** zu `$fillable` hinzu – das Paket setzt sie selbst.
-Wer von 0.1 kommt: `vendor:publish` und `migrate` noch einmal ausführen.
+Die Migrationen ergänzen `users.hub_sub` (nullable), `users.hub_password_unset` (boolean, Standard `false`) und `users.hub_logged_out_at` (nullable, ab 0.3) – nichts geht
+verloren, alle sind mehrfach ausführbar. Füge die Spalten **nicht** zu `$fillable` hinzu – das Paket setzt sie selbst.
+Wer von einer älteren Version kommt: `vendor:publish` und `migrate` noch einmal ausführen.
+
+**Cache und Queue:** Der Cache (`CACHE_STORE`) muss von allen Prozessen deiner App geteilt werden (`database`, `redis` oder `file`, **nicht** `array`): Der Schutz gegen doppelte Abmelde-Tokens und der Zwischenspeicher
+des App-Wechslers brauchen das. Ereignisse laufen über die Queue (`QUEUE_CONNECTION` nicht `sync`, ein Worker läuft). Alle Schlüssel der `.env` und woher die Werte kommen: [Einstellungen](../../docs/guide/settings.md).
 
 ### 2. Manifest beschreiben (5 Min.)
 
@@ -78,8 +81,8 @@ Das Hub-Repository prüft mit einem Test, dass die Kopie dem Original entspricht
 
 ### 3. Im Hub verbinden (2 Min.)
 
-Im Hub unter **Apps → Eigene App verbinden** die Adresse deiner App eingeben. Der Hub prüft das
-Manifest, schlägt die Stufe vor und zeigt **einmal** den Block für deine `.env`:
+Im Hub unter **Apps → „Eigene App verbinden“** die Adresse deiner App eingeben. Der Hub prüft das
+Manifest, schlägt die Stufe vor und zeigt **einmal** den Block für deine `.env` (alle Schritte mit den Beschriftungen des Hubs: [Im Hub verbinden](../../docs/guide/connect-in-hub.md)):
 
 ```dotenv
 HUB_URL=https://hub.deine-domain.ch
@@ -91,7 +94,7 @@ HUB_APP_TOKEN=ntd_app_…  # damit meldest du Ereignisse
 HUB_WEBHOOK_SECRET=whsec_…
 ```
 
-Diese Werte gehören in die `.env`, **nie ins Repository**.
+Diese Werte gehören in die `.env`, **nie ins Repository**. Den Wert eines verlorenen Schlüssels zeigt der Hub nicht wieder; auf der App-Seite im Abschnitt „Zugangsdaten“ erzeugst du ihn neu.
 
 ### 4. Widget-Endpunkte (3 Min.)
 
@@ -134,7 +137,7 @@ Oder mit eigenem Aussehen: `@if (Hub::signInAvailable()) <a href="{{ route('hub-
 **Ohne eingerichteten Hub zeigt die App keinen Knopf und kein Wort über `HUB_URL` oder `.env`** – `signInAvailable()` ist
 dafür da. Die Routen liegen unter `/auth/hub/*`, damit ein eigenes `/oauth/*` (z. B. Passport) unberührt bleibt.
 
-**Wie das Paket Konten zuordnet** (Details und Begründung: [docs/family.md](../../docs/family.md#konten-verknüpfen)):
+**Wie das Paket Konten zuordnet** (Details und Begründung: [docs/family.md](../../docs/family.md#32-konten-verknüpfen)):
 
 1. Gibt es schon ein Konto mit dieser `hub_sub`, ist es das.
 2. Gehört die E-Mail-Adresse des Hubs zu einem anderen Konto, wird **nicht verknüpft**, sondern abgelehnt, mit dem Hinweis
@@ -322,14 +325,14 @@ Meldet sich jemand im Hub ab, ruft der Hub jede App an, in der die Person über 
 Back-Channel Logout 1.0), und ihre Sitzungen dort enden – egal, mit welchem Session-Treiber die App läuft.
 Das Paket bringt Route, Prüfung und Middleware mit. **Du musst vier Dinge tun, mehr nicht:**
 
-1. **Version:** `composer require nothing-to-do/hub-client:^0.3` (in `0.x` ist `^0.3` genau `>=0.3.0 <0.4.0`).
+1. **Version:** `composer require nothing-to-do/hub-client:^0.3@dev` (bis `v0.3.0` getaggt ist; danach `^0.3`, in `0.x` genau `>=0.3.0 <0.4.0`).
 2. **Migration:** `php artisan vendor:publish --tag=hub-client-migrations && php artisan migrate`. Sie fügt `users.hub_logged_out_at`
    hinzu (nullable, nichts wird gelöscht, niemand wird dadurch abgemeldet). Andere Tabelle oder Spalte: `HUB_USER_MODEL` /
    `logout.backchannel.column`.
 3. **Cache:** Der Replay-Schutz merkt sich jedes Abmelde-Token im Cache (`Cache::add`). Er muss von allen Prozessen der App geteilt werden
    (`database`, `redis`, `file` – nicht `array`). Und `HUB_URL` muss dem `APP_URL` des Hubs Zeichen für Zeichen gleichen, wie bei den Widgets.
 4. **Im Hub aktualisieren:** Die App kündigt die Adresse im Manifest an (`auth.backchannel_logout_uri`, Standard
-   `https://deine-app/auth/hub/backchannel-logout`). Der Hub liest sie beim nächsten Abruf des Manifests; „Aktualisieren“ auf der App-Seite
+   `https://deine-app/auth/hub/backchannel-logout`). Der Hub liest sie beim nächsten Abruf des Manifests; „Neu laden“ auf der App-Seite
    im Hub macht es sofort. Bis dahin steht die App im Hub als „kann nicht vom Hub abgemeldet werden“.
 
 Was das Paket dafür macht – damit du weisst, was passiert, nicht, was du tun musst:
