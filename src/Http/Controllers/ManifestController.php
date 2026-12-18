@@ -3,6 +3,7 @@
 namespace NothingToDo\HubClient\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Route;
 
 /** GET /.well-known/nothing-to-do.json, built from config('hub-client.manifest'). */
 class ManifestController
@@ -30,6 +31,11 @@ class ManifestController
                 'redirect_uris' => [str_starts_with($redirect, 'http') ? $redirect : url($redirect)],
                 'post_logout_redirect_uris' => [rtrim(url('/'), '/').'/'],
             ];
+        }
+
+        // "Überall abmelden": where the hub tells the app that a person signed out (back-channel logout).
+        if (isset($manifest['auth']) && ! isset($manifest['auth']['backchannel_logout_uri']) && Route::has('hub-client.backchannel_logout')) {
+            $manifest['auth']['backchannel_logout_uri'] = route('hub-client.backchannel_logout');
         }
 
         // An empty list is still a list, not an object.

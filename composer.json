@@ -2,7 +2,7 @@
     "name": "nothing-to-do/hub-client",
     "description": "Connect a Laravel app to the nothing-to-do hub: sign-in, manifest, widgets, events and sinks.",
     "type": "library",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "license": "MIT",
     "require": {
         "php": "^8.3",

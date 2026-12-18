@@ -19,7 +19,8 @@
     ],
     "post_logout_redirect_uris": [
       "https://calendar.deine-domain.ch/"
-    ]
+    ],
+    "backchannel_logout_uri": "https://calendar.deine-domain.ch/auth/hub/backchannel-logout"
   },
   "widgets": [
     {

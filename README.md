@@ -316,6 +316,40 @@ kein Hub eingerichtet ist oder er nicht antwortet – die Person ist dann trotzd
 Der Hub schickt danach zu `auth.post_logout_redirect_uris` zurück; das Paket trägt die Startseite der App ein
 (oder `logout.post_logout_redirect` in der Konfiguration, im Manifest deklarieren!).
 
+#### Überall abmelden: der Hub meldet die Person auch in deiner App ab (ab 0.3)
+
+Meldet sich jemand im Hub ab, ruft der Hub jede App an, in der die Person über ihn angemeldet war (OpenID Connect
+Back-Channel Logout 1.0), und ihre Sitzungen dort enden – egal, mit welchem Session-Treiber die App läuft.
+Das Paket bringt Route, Prüfung und Middleware mit. **Du musst vier Dinge tun, mehr nicht:**
+
+1. **Version:** `composer require nothing-to-do/hub-client:^0.3` (in `0.x` ist `^0.3` genau `>=0.3.0 <0.4.0`).
+2. **Migration:** `php artisan vendor:publish --tag=hub-client-migrations && php artisan migrate`. Sie fügt `users.hub_logged_out_at`
+   hinzu (nullable, nichts wird gelöscht, niemand wird dadurch abgemeldet). Andere Tabelle oder Spalte: `HUB_USER_MODEL` /
+   `logout.backchannel.column`.
+3. **Cache:** Der Replay-Schutz merkt sich jedes Abmelde-Token im Cache (`Cache::add`). Er muss von allen Prozessen der App geteilt werden
+   (`database`, `redis`, `file` – nicht `array`). Und `HUB_URL` muss dem `APP_URL` des Hubs Zeichen für Zeichen gleichen, wie bei den Widgets.
+4. **Im Hub aktualisieren:** Die App kündigt die Adresse im Manifest an (`auth.backchannel_logout_uri`, Standard
+   `https://deine-app/auth/hub/backchannel-logout`). Der Hub liest sie beim nächsten Abruf des Manifests; „Aktualisieren“ auf der App-Seite
+   im Hub macht es sofort. Bis dahin steht die App im Hub als „kann nicht vom Hub abgemeldet werden“.
+
+Was das Paket dafür macht – damit du weißt, was passiert, nicht, was du tun musst:
+
+| Teil | Was |
+|---|---|
+| Route `POST /auth/hub/backchannel-logout` (`hub-client.backchannel_logout`) | **Außerhalb** der `web`-Gruppe: keine Session, kein CSRF-Token. Feld `logout_token`. Antwort `200` mit `Cache-Control: no-store` (auch wenn es die Person hier nicht gibt), `400` bei einem Token, das nicht vom Hub ist, `500` wenn die Sitzungen nicht beendet werden konnten (Migration vergessen – der Hub versucht es dann erneut und zeigt der Person, wo es nicht geklappt hat) |
+| Prüfung (`LogoutTokenVerifier`) | RS256-Signatur mit dem Schlüssel aus der JWKS des Hubs, `typ` = `logout+jwt`, `iss` = Hub, `aud` = `HUB_CLIENT_ID`, `iat` jünger als `logout.backchannel.max_age` (120 s), `exp`, `events` enthält `http://schemas.openid.net/event/backchannel-logout`, kein `nonce`, `sub` vorhanden, `jti` noch nie gesehen |
+| `HubAccounts::endSessions($sub)` | schreibt „abgemeldet um“ in `hub_logged_out_at`, dreht das `remember_token` (Cookie „angemeldet bleiben“ wirkt nicht mehr), löscht bei `SESSION_DRIVER=database` die Zeilen der Person sofort, löst `HubUserLoggedOut` aus. Mehrfach hintereinander ist harmlos |
+| Middleware `hub.session` (`EndLoggedOutSessions`) | in der `web`-Gruppe: eine Sitzung, die vor dem Abmelden begonnen hat, endet bei ihrer nächsten Anfrage; wer sich danach neu anmeldet, behält die neue Sitzung. Der Beginn einer Sitzung wird beim Anmelden vermerkt (`Login`-Event); Sitzungen von vor dem Update haben keinen Vermerk und zählen als alt |
+| Manifest | `auth.backchannel_logout_uri` steht im Standard-Manifest (nur wenn `HUB_CLIENT_ID` gesetzt ist). Hast du `auth` selbst deklariert, trägt das Paket die Adresse nach, wenn du sie nicht selbst setzt |
+
+Wenn deine App eigene Middleware-Gruppen für angemeldete Seiten hat (nicht `web`), setze `logout.backchannel.push_middleware` auf `false`
+und füge `hub.session` dort ein, **nach** Session und Guard. Für einen anderen Guard: `logout.backchannel.guard`.
+Aus: `HUB_BACKCHANNEL_LOGOUT=false` (dann keine Route, keine Middleware, keine Adresse im Manifest).
+Was nur deine App weiß – API-Tokens widerrufen, Websockets schließen – hängst du an das Event `NothingToDo\HubClient\Events\HubUserLoggedOut`
+(`$event->user`, `$event->sub`).
+
+Die Abmeldung gilt **pro Person**, nicht pro Browser-Sitzung (`sid`): Ein Token ohne `sub` beantwortet die App mit `400`. Der Hub schickt immer `sub`.
+
 ### 10. Ohne Hub läuft alles
 
 Sind `HUB_*` nicht gesetzt, ist das Paket unsichtbar: `Hub::signInAvailable()` ist `false`, die Partials rendern nichts,

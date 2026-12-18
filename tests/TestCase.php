@@ -63,7 +63,11 @@ abstract class TestCase extends \Tests\TestCase
         $this->app->register(HubClientServiceProvider::class);
         $this->app['router']->getRoutes()->refreshNameLookups();
 
-        foreach (['2026_10_12_000000_add_hub_sub_to_users_table', '2026_12_16_000000_add_hub_password_unset_to_users_table'] as $migration) {
+        foreach ([
+            '2026_10_12_000000_add_hub_sub_to_users_table',
+            '2026_12_16_000000_add_hub_password_unset_to_users_table',
+            '2026_12_18_000000_add_hub_logged_out_at_to_users_table',
+        ] as $migration) {
             (require __DIR__."/../database/migrations/{$migration}.php")->up();
         }
 
@@ -96,13 +100,21 @@ abstract class TestCase extends \Tests\TestCase
     }
 
     /** A key pair standing in for the hub's signing key, published as JWKS via faked HTTP. */
-    protected function fakeHubKeys(string $kid = 'hub-key-1'): void
+    protected function fakeHubKeys(string $kid = 'hub-key-1', bool $another = false): void
     {
         // phpseclib instead of openssl_pkey_new(): works on Windows without an openssl.cnf.
-        $key = RSA::createKey(2048);
-        $jwk = json_decode($key->getPublicKey()->toString('JWK'), true)['keys'][0];
+        // Generated once per test run: creating a 2048-bit key in PHP takes seconds, and no test depends on a fresh one.
+        // `$another` asks for a different pair, for a test that needs a token signed by a key the hub does not publish.
+        static $generated = null;
+        $make = function () {
+            $key = RSA::createKey(2048);
 
-        $this->keyPair = ['private' => $key->toString('PKCS8'), 'kid' => $kid];
+            return [$key->toString('PKCS8'), json_decode($key->getPublicKey()->toString('JWK'), true)['keys'][0]];
+        };
+        $generated ??= $make();
+        [$private, $jwk] = $another ? $make() : $generated;
+
+        $this->keyPair = ['private' => $private, 'kid' => $kid];
         $this->jwks = ['keys' => [$jwk + ['alg' => 'RS256', 'use' => 'sig', 'kid' => $kid]]];
 
         if (! $this->jwksFaked) {
@@ -112,6 +124,25 @@ abstract class TestCase extends \Tests\TestCase
                 self::HUB.'/oauth/jwks' => fn () => Http::response($this->jwks),
             ]);
         }
+    }
+
+    /** A Logout Token as the hub issues it (OpenID Connect Back-Channel Logout 1.0, auth.md "Überall abmelden"). */
+    protected function logoutJwt(array $claims = [], array $header = [], ?string $kid = null): string
+    {
+        $claims += [
+            'iss' => self::HUB,
+            'aud' => 'client-123',
+            'sub' => '42',
+            'iat' => time(),
+            'exp' => time() + 120,
+            'jti' => bin2hex(random_bytes(8)),
+            'events' => ['http://schemas.openid.net/event/backchannel-logout' => new \stdClass],
+        ];
+
+        // A claim set to false is left out, so a test can send a token without it.
+        $claims = array_filter($claims, fn ($value) => $value !== false);
+
+        return JWT::encode($claims, $this->keyPair['private'], 'RS256', $kid ?? $this->keyPair['kid'], $header + ['typ' => 'logout+jwt']);
     }
 
     /** A widget JWT as the hub issues it (widgets.md §5). */

@@ -81,6 +81,10 @@
       "type": "string",
       "pattern": "^#[0-9A-Fa-f]{6}$",
       "description": "#RRGGBB, the colour the source app uses for this item (e.g. a Zeitplan category). Receivers fall back to hubsourcecolor when it is missing."
+    },
+    "done": {
+      "type": "boolean",
+      "description": "The source app sets true when the item is done (a deadline ticked off, homework handed in). Receivers show it struck through or muted and never change it: only the source app decides. Missing means not done."
     }
   }
 }

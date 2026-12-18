@@ -20,7 +20,8 @@
     ],
     "post_logout_redirect_uris": [
       "https://nothing-to-do.deine-domain.ch/"
-    ]
+    ],
+    "backchannel_logout_uri": "https://nothing-to-do.deine-domain.ch/auth/hub/backchannel-logout"
   },
   "widgets": [
     {

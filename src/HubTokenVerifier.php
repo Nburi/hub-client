@@ -21,14 +21,7 @@ class HubTokenVerifier
     /** @return array<string, mixed> the claims */
     public function verify(string $jwt): array
     {
-        try {
-            $claims = $this->decode($jwt, $this->keys());
-        } catch (UnexpectedValueException $e) {
-            if (! str_contains($e->getMessage(), '"kid"')) {
-                throw $e;
-            }
-            $claims = $this->decode($jwt, $this->keys(fresh: true));
-        }
+        $claims = $this->decodeSigned($jwt);
 
         $expectedIssuer = rtrim(Hub::url(), '/');
         if (($claims['iss'] ?? null) !== $expectedIssuer) {
@@ -55,11 +48,34 @@ class HubTokenVerifier
         return $claims;
     }
 
-    private function decode(string $jwt, array $keys): array
+    /**
+     * Signature, `exp` and `nbf` of any token the hub signed; no claim about its meaning is checked.
+     * An unknown key id refreshes the cached keys once (key rotation).
+     *
+     * @param  array<string, mixed>|null  $headers  filled with the JOSE header (e.g. `typ`)
+     * @return array<string, mixed> the claims
+     */
+    public function decodeSigned(string $jwt, ?array &$headers = null): array
+    {
+        try {
+            return $this->decode($jwt, $this->keys(), $headers);
+        } catch (UnexpectedValueException $e) {
+            if (! str_contains($e->getMessage(), '"kid"')) {
+                throw $e;
+            }
+
+            return $this->decode($jwt, $this->keys(fresh: true), $headers);
+        }
+    }
+
+    private function decode(string $jwt, array $keys, ?array &$headers = null): array
     {
         JWT::$leeway = 30;
+        $header = new \stdClass;
+        $claims = (array) JWT::decode($jwt, $keys, $header);
+        $headers = (array) $header;
 
-        return (array) JWT::decode($jwt, $keys);
+        return $claims;
     }
 
     /** @return array<string, \Firebase\JWT\Key> */

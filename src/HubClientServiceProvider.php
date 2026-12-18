@@ -2,13 +2,17 @@
 
 namespace NothingToDo\HubClient;
 
+use Illuminate\Auth\Events\Login;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use NothingToDo\HubClient\Auth\NothingToDoProvider;
+use NothingToDo\HubClient\Http\Controllers\BackChannelLogoutController;
 use NothingToDo\HubClient\Http\Controllers\HubAuthController;
 use NothingToDo\HubClient\Http\Controllers\ManifestController;
+use NothingToDo\HubClient\Http\Middleware\EndLoggedOutSessions;
 use NothingToDo\HubClient\Http\Middleware\VerifyHubRequest;
 use NothingToDo\HubClient\Http\Middleware\VerifyHubSignature;
 
@@ -19,6 +23,7 @@ class HubClientServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/hub-client.php', 'hub-client');
         $this->app->singleton(HubClient::class);
         $this->app->singleton(HubTokenVerifier::class);
+        $this->app->singleton(LogoutTokenVerifier::class);
     }
 
     public function boot(Router $router): void
@@ -33,6 +38,21 @@ class HubClientServiceProvider extends ServiceProvider
 
         $router->aliasMiddleware('hub', VerifyHubRequest::class);
         $router->aliasMiddleware('hub.signature', VerifyHubSignature::class);
+        $router->aliasMiddleware('hub.session', EndLoggedOutSessions::class);
+
+        if ($this->backChannelLogoutEnabled()) {
+            // "Überall abmelden": every browser request checks whether the hub signed this person out.
+            if (config('hub-client.logout.backchannel.push_middleware', true)) {
+                $router->pushMiddlewareToGroup('web', EndLoggedOutSessions::class);
+            }
+
+            // From when a session started, so the middleware can tell an old session from a new one.
+            Event::listen(Login::class, function () {
+                if (app()->bound('request') && request()->hasSession()) {
+                    request()->session()->put(EndLoggedOutSessions::SESSION_KEY, time());
+                }
+            });
+        }
 
         // Route::hubSink('/api/hub/sinks/agenda-entries', AgendaSink::class)
         Route::macro('hubSink', function (string $uri, string $controller) {
@@ -75,5 +95,20 @@ class HubClientServiceProvider extends ServiceProvider
                     });
                 });
         }
+
+        // Server to server, so deliberately outside the `web` group: no session, no cookies, no CSRF token.
+        if ($this->backChannelLogoutEnabled()) {
+            Route::post((string) config('hub-client.logout.backchannel.path', 'auth/hub/backchannel-logout'), BackChannelLogoutController::class)
+                ->middleware('throttle:120,1')
+                ->name('hub-client.backchannel_logout');
+        }
+    }
+
+    /** On with the sign-in routes (level 3) unless `logout.backchannel.enabled` says no. */
+    private function backChannelLogoutEnabled(): bool
+    {
+        return config('hub-client.logout.backchannel.enabled', true)
+            && config('hub-client.auth_routes.enabled')
+            && filled(config('hub-client.client_id'));
     }
 }

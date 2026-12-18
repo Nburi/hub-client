@@ -46,7 +46,7 @@ class WidgetAuthTest extends TestCase
 
         // Signed with a different key under the right kid.
         $valid = $this->hubJwt();
-        $this->fakeHubKeys();
+        $this->fakeHubKeys(another: true);
         cache()->flush();
         $this->withToken($valid)->getJson('/api/hub/widgets/whoami')->assertUnauthorized();
     }

@@ -1,8 +1,29 @@
 # Changelog – nothing-to-do/hub-client
 
-Versionen sind Git-Tags auf `Nburi/hub-client`. `^0.2` nimmt Korrekturen, aber keine neue Minor-Version an.
+Versionen sind Git-Tags auf `Nburi/hub-client`. `^0.3` nimmt Korrekturen, aber keine neue Minor-Version an.
 
-## Unreleased (0.2.1, not tagged)
+## 0.3.0 (2026-12-18, not tagged yet)
+
+"Überall abmelden" and `done` on dated items. Compatible with 0.2: no key, route or class was removed; an app that does nothing
+keeps working as before (the new middleware does nothing until the hub signs somebody out). The branch `0.3.x` contains the 0.2.1 changes below too.
+
+- **Back-channel logout** (OpenID Connect Back-Channel Logout 1.0, app side). When a person signs out in the hub, the hub POSTs a signed logout token
+  to `POST /auth/hub/backchannel-logout`; every session of that person ends, whatever the session driver:
+  - `LogoutTokenVerifier`: signature via the hub's JWKS, header `typ` `logout+jwt`, `iss`, `aud` = client id, `iat` within `logout.backchannel.max_age`
+    (120 s), `exp`, the back-channel logout `events` entry, no `nonce`, `sub`, and a `jti` replay guard in the cache.
+  - `BackChannelLogoutController`: `200` + `Cache-Control: no-store` (also for a person without an account here), `400` for a token that is not the hub's
+    (or has no `sub`: sessions end per person, not per `sid`), `500` when the sessions could not be ended. No session, no CSRF (outside the `web` group).
+  - `HubAccounts::endSessions($sub)`: sets `users.hub_logged_out_at`, turns the remember token, deletes `database` session rows at once, dispatches
+    `HubUserLoggedOut`. Idempotent. `HubAccounts::loggedOutAt()`, `logoutColumn()`.
+  - Middleware `hub.session` (`EndLoggedOutSessions`), pushed to the `web` group by the package (`logout.backchannel.push_middleware`): ends a session that started
+    at or before the mark; a `Login` listener stamps `hub-client.session_started_at`. Sessions from before the update have no stamp and count as old.
+  - Manifest: `auth.backchannel_logout_uri` (schema, examples, default manifest). Switch off with `HUB_BACKCHANNEL_LOGOUT=false`.
+  - New migration `add_hub_logged_out_at_to_users_table` (additive, nullable). **Apps must publish and run it** (README 9).
+  - `HubTokenVerifier::decodeSigned()` (signature, `exp`, key rotation; no claim check) is public now; `verify()` uses it, behaviour unchanged.
+- **`dated-item.done`** (optional boolean): the source app sets it when the item is done; receivers show it struck through or muted and never change it.
+- Config `logout.backchannel.*` (`enabled`, `path`, `column`, `max_age`, `push_middleware`, `guard`). Every key has a default, so a published config of 0.2 keeps working.
+
+## 0.2.1 (not tagged; contained in 0.3.0)
 
 Fixes from the first run with all four apps. Compatible: no key, route or class was removed.
 

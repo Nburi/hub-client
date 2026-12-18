@@ -4,11 +4,15 @@ namespace NothingToDo\HubClient;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
+use NothingToDo\HubClient\Events\HubUserLoggedOut;
 use NothingToDo\HubClient\Exceptions\AccountConflict;
+use Throwable;
 
 /**
  * Local user ⇄ hub account (docs/family.md, docs/protocol/auth.md step 6).
@@ -83,6 +87,62 @@ class HubAccounts
     public static function findBySub(string $sub): ?Model
     {
         return self::model()->newQuery()->where(self::column(), $sub)->first();
+    }
+
+    public static function logoutColumn(): string
+    {
+        return (string) config('hub-client.logout.backchannel.column', 'hub_logged_out_at');
+    }
+
+    /** When the hub last told the app this person signed out everywhere (null: never). */
+    public static function loggedOutAt(Authenticatable $user): ?Carbon
+    {
+        $at = $user instanceof Model ? $user->getAttribute(self::logoutColumn()) : null;
+
+        return $at === null || $at === '' ? null : Carbon::parse($at);
+    }
+
+    /**
+     * Back-channel logout: end every session of the person with this hub id, whatever the session driver is.
+     *
+     * - stores the moment in `hub_logged_out_at`; the `hub.session` middleware ends each session that started
+     *   at or before it, on its next request
+     * - turns the remember token, so "remember me" cookies stop working
+     * - with the `database` session driver the person's session rows are deleted right away
+     *
+     * Idempotent: doing it twice only moves the moment forward. Returns false when no local account has
+     * this id – the caller answers the same either way, so nobody can ask whether somebody has an account.
+     */
+    public static function endSessions(string $sub): bool
+    {
+        $user = self::findBySub($sub);
+
+        if (! $user) {
+            return false;
+        }
+
+        $user->forceFill([self::logoutColumn() => now()]);
+
+        if ($user instanceof Authenticatable && Schema::hasColumn($user->getTable(), $user->getRememberTokenName())) {
+            $user->setRememberToken(Str::random(60));
+        }
+
+        $user->saveQuietly();
+
+        if (config('session.driver') === 'database') {
+            try {
+                DB::connection(config('session.connection'))
+                    ->table((string) config('session.table', 'sessions'))
+                    ->where('user_id', $user->getKey())
+                    ->delete();
+            } catch (Throwable $e) {
+                // The mark above already ends them on their next request.
+            }
+        }
+
+        HubUserLoggedOut::dispatch($user, $sub);
+
+        return true;
     }
 
     /** Level 2: the one user of this app. */

@@ -43,7 +43,8 @@
       "additionalProperties": false,
       "properties": {
         "redirect_uris": { "type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": true, "items": { "$ref": "#/$defs/absoluteUrl" } },
-        "post_logout_redirect_uris": { "type": "array", "maxItems": 5, "uniqueItems": true, "items": { "$ref": "#/$defs/absoluteUrl" } }
+        "post_logout_redirect_uris": { "type": "array", "maxItems": 5, "uniqueItems": true, "items": { "$ref": "#/$defs/absoluteUrl" } },
+        "backchannel_logout_uri": { "$ref": "#/$defs/absoluteUrl", "description": "Where the hub tells the app, server to server, that a person signed out everywhere (OpenID Connect Back-Channel Logout 1.0, POST with the form field logout_token). Same host as the app's start_url. Without it the hub cannot end the person's sessions in this app and says so." }
       }
     },
     "widgets": {
