@@ -27,16 +27,18 @@ Das Paket liegt öffentlich auf GitHub (`Nburi/hub-client`). Bis `v0.3.0` getagg
 ]
 ```
 
-Das funktioniert lokal und auf dem Server ohne weitere Zugangsdaten. Für die Entwicklung am Paket selbst
+Als Befehl: `composer config repositories.hub vcs https://github.com/Nburi/hub-client`. Das funktioniert lokal und auf dem Server ohne weitere Zugangsdaten. Für die Entwicklung am Paket selbst
 kannst du lokal stattdessen `{ "type": "path", "url": "../nothing-to-do_hub/packages/hub-client" }`
 verwenden – committe das aber nicht, sonst scheitert `composer install` auf dem Server.
 
 ```bash
-composer require nothing-to-do/hub-client:^0.3@dev   # ab v0.3.0: ^0.3
+composer require "nothing-to-do/hub-client:^0.3@dev"   # ab v0.3.0: ^0.3
 php artisan vendor:publish --tag=hub-client-config
 php artisan vendor:publish --tag=hub-client-migrations
 php artisan migrate
 ```
+
+Die Anführungszeichen um das Paket gehören dazu: Unter Windows (`cmd`, `composer.bat`) frisst die Shell sonst das `^`, und Composer meldet „exact version match … found [dev-main, 0.1.0, 0.2.x-dev, 0.3.x-dev]“. Statt `^0.3@dev` geht dort auch `0.3.x-dev`.
 
 Die Migrationen ergänzen `users.hub_sub` (nullable), `users.hub_password_unset` (boolean, Standard `false`) und `users.hub_logged_out_at` (nullable, ab 0.3) – nichts geht
 verloren, alle sind mehrfach ausführbar. Füge die Spalten **nicht** zu `$fillable` hinzu – das Paket setzt sie selbst.
@@ -55,6 +57,10 @@ In `config/hub-client.php` unter `manifest` steht, was deine App anbietet. Der H
 'manifest' => [
     'protocol' => '0.1',
     'app' => ['id' => 'voci', 'name' => 'Voci', 'theme_color' => '#0B6F79', 'icons' => [['src' => '/icon.svg']]],
+    'auth' => [   // nur für Stufe 3; das Paket setzt die Adressen nicht, solange `HUB_CLIENT_ID` fehlt, darum hier selbst
+        'redirect_uris' => ['https://voci.example.ch/auth/hub/callback'],
+        'post_logout_redirect_uris' => ['https://voci.example.ch/'],
+    ],
     'widgets' => [[
         'id' => 'next-tests', 'type' => 'list', 'title' => 'Nächste Tests', 'sizes' => ['s', 'm'],
         'data' => ['url' => '/api/hub/widgets/next-tests', 'refresh' => 900],
@@ -70,10 +76,14 @@ In `config/hub-client.php` unter `manifest` steht, was deine App anbietet. Der H
 Widget-Typen und Datenformate: `docs/protocol/widgets.md` im Hub-Repository. Gültige Beispiele:
 `protocol/examples/` im Hub-Repository, als Kopie auch im Paket (`resources/protocol/examples`, `NothingToDo\HubClient\Protocol::examples()`).
 
+**Die `id`** ist dein Vorschlag (klein, ohne Leerzeichen). Der Hub übernimmt sie oder macht sie eindeutig und zeigt die endgültige beim Verbinden als `HUB_APP_ID`. Das Standard-Manifest liest sie aus `env('HUB_APP_ID')`,
+und das ist vor dem ersten Verbinden leer: Trage dort selbst deinen Vorschlag ein (`HUB_APP_ID=voci`) oder lass die `id` im Manifest fest stehen wie oben.
+
 **Stufe 3 (Anmelden über den Hub):** Der Hub legt den Anmelde-Client nur an, wenn das Manifest einen Abschnitt `auth`
 (`redirect_uris`, `post_logout_redirect_uris`) enthält. Das Paket ergänzt ihn selbst erst, wenn `HUB_CLIENT_ID` gesetzt ist – die
-bekommst du aber erst vom Hub. Trage `auth` darum beim ersten Verbinden selbst in `manifest` ein (wie in den Beispielen);
-Stufe-2-Apps lassen ihn weg und werden so nicht zu Stufe 3.
+bekommst du aber erst vom Hub. Trage `auth` darum beim ersten Verbinden selbst in `manifest` ein (wie oben);
+Stufe-2-Apps lassen ihn weg und werden so nicht zu Stufe 3. Die Routen `/auth/hub/*` und die Adresse für „Überall abmelden“ (`auth.backchannel_logout_uri`)
+gibt es erst, wenn `HUB_CLIENT_ID` gesetzt ist: Nach dem Eintragen der Zugangsdaten im Hub einmal **„Neu laden“** klicken, dann kennt der Hub die Adresse.
 
 **Tests ohne Hub-Checkout:** Die Schemas des Protokolls liegen als Kopie im Paket. In den Tests deiner App:
 `NothingToDo\HubClient\Protocol::schemas()` ergibt das Verzeichnis (`manifest.json`, `widget-list.json` …), `examples()` das mit den Beispiel-Manifesten.
@@ -97,6 +107,18 @@ HUB_WEBHOOK_SECRET=whsec_…
 Diese Werte gehören in die `.env`, **nie ins Repository**. Den Wert eines verlorenen Schlüssels zeigt der Hub nicht wieder; auf der App-Seite im Abschnitt „Zugangsdaten“ erzeugst du ihn neu.
 
 ### 4. Widget-Endpunkte (3 Min.)
+
+Neue Laravel-Projekte (ab 11) haben keine `routes/api.php`. Lege sie an und registriere sie in `bootstrap/app.php` (`php artisan install:api` macht beides, installiert aber auch Sanctum, das du hier nicht brauchst):
+
+```php
+// bootstrap/app.php
+->withRouting(
+    web: __DIR__.'/../routes/web.php',
+    api: __DIR__.'/../routes/api.php',   // Adressen bekommen das Präfix /api
+    commands: __DIR__.'/../routes/console.php',
+    health: '/up',
+)
+```
 
 ```php
 // routes/api.php
@@ -126,7 +148,10 @@ Erfolg einer Aktion: `{ "toast": "Gespeichert", "refresh": ["next-tests"] }`.
 
 ### 5. Anmelden mit nothing-to-do hub (1 Min., Stufe 3)
 
-Die Routen sind schon da: `/auth/hub/redirect` (anmelden; ab 0.3 mit `?return=/seite`: danach landet die Person dort, der Hub nutzt es für „Öffnen“), `/auth/hub/connect` (verbinden), `/auth/hub/callback`
+Voraussetzungen in deiner App: Die Seiten, auf die das Paket umleitet, müssen es geben – `auth_routes.login` (Standard `/login`, bei Fehlern) und `auth_routes.home` (Standard `/`, nach der Anmeldung) –, und
+Laravels Middleware `auth` braucht eine Route mit dem Namen `login`, sonst wirft sie „Route [login] not defined“. Die Anmeldung läuft über den Guard `web`.
+
+Die Routen sind schon da, sobald `HUB_CLIENT_ID` gesetzt ist: `/auth/hub/redirect` (anmelden; ab 0.3 mit `?return=/seite`: danach landet die Person dort, der Hub nutzt es für „Öffnen“), `/auth/hub/connect` (verbinden), `/auth/hub/callback`
 (Rückkehr vom Hub) und `POST /auth/hub/disconnect` (trennen). Auf der Login-Seite:
 
 ```blade
@@ -325,15 +350,18 @@ Meldet sich jemand im Hub ab, ruft der Hub jede App an, in der die Person über 
 Back-Channel Logout 1.0), und ihre Sitzungen dort enden – egal, mit welchem Session-Treiber die App läuft.
 Das Paket bringt Route, Prüfung und Middleware mit. **Du musst vier Dinge tun, mehr nicht:**
 
-1. **Version:** `composer require nothing-to-do/hub-client:^0.3@dev` (bis `v0.3.0` getaggt ist; danach `^0.3`, in `0.x` genau `>=0.3.0 <0.4.0`).
+1. **Version:** `composer require "nothing-to-do/hub-client:^0.3@dev"` (bis `v0.3.0` getaggt ist; danach `^0.3`, in `0.x` genau `>=0.3.0 <0.4.0`).
 2. **Migration:** `php artisan vendor:publish --tag=hub-client-migrations && php artisan migrate`. Sie fügt `users.hub_logged_out_at`
    hinzu (nullable, nichts wird gelöscht, niemand wird dadurch abgemeldet). Andere Tabelle oder Spalte: `HUB_USER_MODEL` /
    `logout.backchannel.column`.
 3. **Cache:** Der Replay-Schutz merkt sich jedes Abmelde-Token im Cache (`Cache::add`). Er muss von allen Prozessen der App geteilt werden
    (`database`, `redis`, `file` – nicht `array`). Und `HUB_URL` muss dem `APP_URL` des Hubs Zeichen für Zeichen gleichen, wie bei den Widgets.
-4. **Im Hub aktualisieren:** Die App kündigt die Adresse im Manifest an (`auth.backchannel_logout_uri`, Standard
+4. **Im Hub neu laden:** Die App kündigt die Adresse im Manifest an (`auth.backchannel_logout_uri`, Standard
    `https://deine-app/auth/hub/backchannel-logout`). Der Hub liest sie beim nächsten Abruf des Manifests; „Neu laden“ auf der App-Seite
-   im Hub macht es sofort. Bis dahin steht die App im Hub als „kann nicht vom Hub abgemeldet werden“.
+   im Hub macht es sofort. Bis dahin steht die App im Hub als „kann nicht vom Hub abgemeldet werden“. Die Route und die Adresse gibt es erst, wenn
+   `HUB_CLIENT_ID` gesetzt ist, also nach dem ersten Verbinden: Zugangsdaten eintragen, im Hub „Neu laden“.
+
+Auf der Seite des Hubs gehört dazu ein **Queue-Worker** (`php artisan queue:work`): Der Hub schickt die Abmelde-Aufrufe über seine Queue. Läuft dort keiner, bleibt der Aufruf liegen, deine App merkt nichts, und die Person bleibt angemeldet.
 
 Was das Paket dafür macht – damit du weisst, was passiert, nicht, was du tun musst:
 
