@@ -4,6 +4,7 @@ namespace NothingToDo\HubClient;
 
 use Illuminate\Auth\Events\Login;
 use Illuminate\Routing\Router;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -43,7 +44,18 @@ class HubClientServiceProvider extends ServiceProvider
         if ($this->backChannelLogoutEnabled()) {
             // "Überall abmelden": every browser request checks whether the hub signed this person out.
             if (config('hub-client.logout.backchannel.push_middleware', true)) {
-                $router->pushMiddlewareToGroup('web', EndLoggedOutSessions::class);
+                // Through the HTTP kernel, not only the router: the kernel hands its own group list to the router whenever it
+                // changes its priority list, which would drop a group entry made on the router alone.
+                $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+
+                if (method_exists($kernel, 'appendMiddlewareToGroup') && method_exists($kernel, 'addToMiddlewarePriorityAfter')) {
+                    $kernel->appendMiddlewareToGroup('web', EndLoggedOutSessions::class);
+                    // Laravel sorts middleware by a priority list in which `auth` comes right after the session: without this the
+                    // person would pass `auth` once more and be signed out in the middle of that request. Right after the session it is.
+                    $kernel->addToMiddlewarePriorityAfter(StartSession::class, EndLoggedOutSessions::class);
+                } else {
+                    $router->pushMiddlewareToGroup('web', EndLoggedOutSessions::class);
+                }
             }
 
             // From when a session started, so the middleware can tell an old session from a new one.

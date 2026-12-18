@@ -3,10 +3,13 @@
 namespace NothingToDo\HubClient\Tests;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use NothingToDo\HubClient\Events\HubUserLoggedOut;
+use NothingToDo\HubClient\HubAccounts;
 use NothingToDo\HubClient\Http\Middleware\EndLoggedOutSessions;
 
 /**
@@ -219,6 +222,79 @@ class BackChannelLogoutTest extends TestCase
         config(['hub-client.logout.backchannel.column' => 'column_that_does_not_exist']);
 
         $this->logout()->assertStatus(500)->assertJson(['error' => 'server_error']);
+    }
+
+    public function test_a_late_delivery_does_not_end_a_session_the_person_started_after_signing_out(): void
+    {
+        // A retry arrives long after the person signed out at the hub – and they signed in again in between.
+        $user = User::factory()->create(['hub_sub' => '42']);
+        $signedOutAt = time() - 120;
+        $newSession = [EndLoggedOutSessions::SESSION_KEY => time() - 30];
+        $oldSession = [EndLoggedOutSessions::SESSION_KEY => time() - 600];
+
+        $this->logout(['signed_out_at' => $signedOutAt, 'iat' => time()])->assertOk();
+
+        $user->refresh();
+        $this->assertSame($signedOutAt, HubAccounts::loggedOutAt($user)->getTimestamp(), 'the mark is the hub\'s moment, not the moment of the call');
+        $this->actingAs($user)->withSession($newSession)->get('/_probe')->assertSee('signed-in');
+        $this->actingAs($user)->withSession($oldSession)->get('/_probe')->assertSee('guest');
+    }
+
+    public function test_the_mark_only_moves_forward(): void
+    {
+        $user = User::factory()->create(['hub_sub' => '42']);
+
+        $this->logout(['signed_out_at' => time() - 10])->assertOk();
+        $mark = HubAccounts::loggedOutAt($user->refresh())->getTimestamp();
+        $this->logout(['signed_out_at' => time() - 500])->assertOk();
+
+        $this->assertSame($mark, HubAccounts::loggedOutAt($user->refresh())->getTimestamp());
+    }
+
+    public function test_a_signed_out_at_that_makes_no_sense_counts_as_now(): void
+    {
+        $user = User::factory()->create(['hub_sub' => '42']);
+
+        foreach (['yesterday', -5, 0, time() + 5000, ['x']] as $bad) {
+            $user->forceFill(['hub_logged_out_at' => null])->save();
+            $this->logout(['signed_out_at' => $bad])->assertOk();
+
+            $this->assertEqualsWithDelta(time(), HubAccounts::loggedOutAt($user->refresh())->getTimestamp(), 5, json_encode($bad));
+        }
+    }
+
+    public function test_a_route_with_auth_signs_the_person_out_before_auth_looks_at_them(): void
+    {
+        // Laravel sorts `auth` ahead of group middleware that is not in its priority list: the person must not pass `auth` once more.
+        Route::middleware(['web', 'auth'])->get('/_private', fn () => 'private page');
+        $user = User::factory()->create(['hub_sub' => '42']);
+        $session = [EndLoggedOutSessions::SESSION_KEY => time() - 600];
+
+        $this->actingAs($user)->withSession($session)->get('/_private')->assertOk()->assertSee('private page');
+        $this->logout()->assertOk();
+
+        $this->actingAs($user->refresh())->withSession($session)->get('/_private')->assertRedirect(route('login'));
+    }
+
+    public function test_an_unknown_key_id_asks_the_hub_for_its_keys_once_in_a_while_and_keeps_the_old_keys(): void
+    {
+        $jwksRequests = fn () => Http::recorded()->filter(fn ($pair) => str_ends_with($pair[0]->url(), '/oauth/jwks'))->count();
+        User::factory()->create(['hub_sub' => '42']);
+
+        $this->logout()->assertOk();                      // loads the keys: 1
+        $this->assertSame(1, $jwksRequests());
+
+        $this->post(self::URL, ['logout_token' => $this->logoutJwt(kid: 'unknown-1')])->assertStatus(400);   // refresh: 2
+        $this->post(self::URL, ['logout_token' => $this->logoutJwt(kid: 'unknown-2')])->assertStatus(400);   // locked: no request
+        $this->post(self::URL, ['logout_token' => $this->logoutJwt(kid: 'unknown-3')])->assertStatus(400);
+        $this->assertSame(2, $jwksRequests(), 'a flood of made-up key ids costs the hub one request, not one each');
+
+        // The hub is down when the next refresh would happen: the keys we have stay good.
+        Cache::forget('hub-client:jwks-refresh:'.md5(self::HUB));
+        $this->hubKeysDown = true;
+        $this->post(self::URL, ['logout_token' => $this->logoutJwt(kid: 'unknown-4')])->assertStatus(400);
+        $this->hubKeysDown = false;
+        $this->logout()->assertOk();
     }
 
     // ---- wiring -----------------------------------------------------------------------------

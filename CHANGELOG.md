@@ -23,6 +23,9 @@ keeps working as before (the new middleware does nothing until the hub signs som
 - **`dated-item.done`** (optional boolean): the source app sets it when the item is done; receivers show it struck through or muted and never change it.
 - **`done` in the `agenda` widget items** (optional boolean, `widget-agenda.json`): the hub strikes the entry through, no longer calls it overdue, and says "In <source> erledigt" in the thread.
 - **`GET /auth/hub/redirect?return=/path`**: after the hub sign-in the person lands on that page (same rules as `return` of `/connect`: only a path on the app). The hub's "Öffnen" links use it, so a person without a session in the app opens the page, not the sign-in form. Apps that ignore it (0.2) land on their start page.
+- **`signed_out_at`** (extra claim of the hub's logout token): `HubAccounts::endSessions($sub, $signedOutAt)` stores the time the person signed out at the hub, never moving the mark backwards, so a retry that arrives late cannot end a session the person started after signing out. Without the claim it is now.
+- **Middleware order:** `hub.session` is appended to the `web` group through the HTTP kernel and placed in Laravel's middleware priority right after `StartSession`, before `auth`; before, `auth` ran first and the person was signed out in the middle of that request.
+- **Hub keys:** an unknown `kid` refreshes the cached JWKS at most once per 30 seconds, and the old keys stay until the new ones are loaded (an unauthenticated logout endpoint must not be a lever on the hub, and a hub that is down for a moment must not take the keys away).
 - Config `logout.backchannel.*` (`enabled`, `path`, `column`, `max_age`, `push_middleware`, `guard`). Every key has a default, so a published config of 0.2 keeps working.
 
 ## 0.2.1 (not tagged; contained in 0.3.0)

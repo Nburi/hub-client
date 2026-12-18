@@ -117,6 +117,6 @@ class HubAuthController
     /** Only a path on this app: "/einstellungen", never "//evil.example" or "https://…". */
     private static function localPath(mixed $path): ?string
     {
-        return is_string($path) && preg_match('~^/(?![/\\\\])[^\s]*$~', $path) === 1 ? $path : null;
+        return is_string($path) && preg_match('~^/(?![/\\\\])[^\s]*\z~', $path) === 1 ? $path : null;
     }
 }

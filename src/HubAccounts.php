@@ -4,6 +4,7 @@ namespace NothingToDo\HubClient;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -110,10 +111,13 @@ class HubAccounts
      * - turns the remember token, so "remember me" cookies stop working
      * - with the `database` session driver the person's session rows are deleted right away
      *
-     * Idempotent: doing it twice only moves the moment forward. Returns false when no local account has
+     * `$signedOutAt` is when the person signed out at the hub (the token's `signed_out_at`; default: now). A delivery that
+     * comes late – a retry – therefore never ends a session the person started after signing out. The mark only moves forward.
+     *
+     * Idempotent: doing it twice changes nothing. Returns false when no local account has
      * this id – the caller answers the same either way, so nobody can ask whether somebody has an account.
      */
-    public static function endSessions(string $sub): bool
+    public static function endSessions(string $sub, ?CarbonInterface $signedOutAt = null): bool
     {
         $user = self::findBySub($sub);
 
@@ -121,7 +125,9 @@ class HubAccounts
             return false;
         }
 
-        $user->forceFill([self::logoutColumn() => now()]);
+        $at = $signedOutAt ?? now();
+        $before = self::loggedOutAt($user);
+        $user->forceFill([self::logoutColumn() => $before && $before->greaterThan($at) ? $before : $at]);
 
         if ($user instanceof Authenticatable && Schema::hasColumn($user->getTable(), $user->getRememberTokenName())) {
             $user->setRememberToken(Str::random(60));

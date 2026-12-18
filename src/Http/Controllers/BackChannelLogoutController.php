@@ -2,9 +2,11 @@
 
 namespace NothingToDo\HubClient\Http\Controllers;
 
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use NothingToDo\HubClient\Exceptions\InvalidLogoutToken;
 use NothingToDo\HubClient\HubAccounts;
@@ -46,7 +48,7 @@ class BackChannelLogoutController
         }
 
         try {
-            HubAccounts::endSessions($sub);
+            HubAccounts::endSessions($sub, self::signedOutAt($claims));
         } catch (Throwable $e) {
             Log::error('nothing-to-do hub back-channel logout could not end the sessions (migration "hub_logged_out_at" run?): '.$e->getMessage());
 
@@ -54,6 +56,17 @@ class BackChannelLogoutController
         }
 
         return response('', 200, self::headers());
+    }
+
+    /**
+     * The hub's `signed_out_at` (NumericDate, an extra claim of the nothing-to-do hub): when the person signed out, which can be
+     * long before this call when it is a retry. Missing, not a number or in the future: now.
+     */
+    private static function signedOutAt(array $claims): ?CarbonInterface
+    {
+        $at = $claims['signed_out_at'] ?? null;
+
+        return is_numeric($at) && $at > 0 && $at <= time() + 30 ? Carbon::createFromTimestamp((int) $at) : null;
     }
 
     private static function fail(int $status, string $error, string $description): JsonResponse

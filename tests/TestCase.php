@@ -33,6 +33,9 @@ abstract class TestCase extends \Tests\TestCase
 
     private bool $jwksFaked = false;
 
+    /** A test sets this to make the hub's key endpoints fail. */
+    protected bool $hubKeysDown = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -120,8 +123,8 @@ abstract class TestCase extends \Tests\TestCase
         if (! $this->jwksFaked) {
             $this->jwksFaked = true;
             Http::fake([
-                self::HUB.'/.well-known/openid-configuration' => Http::response(['jwks_uri' => self::HUB.'/oauth/jwks']),
-                self::HUB.'/oauth/jwks' => fn () => Http::response($this->jwks),
+                self::HUB.'/.well-known/openid-configuration' => fn () => $this->hubKeysDown ? Http::response('', 503) : Http::response(['jwks_uri' => self::HUB.'/oauth/jwks']),
+                self::HUB.'/oauth/jwks' => fn () => $this->hubKeysDown ? Http::response('', 503) : Http::response($this->jwks),
             ]);
         }
     }

@@ -60,7 +60,9 @@ class HubTokenVerifier
         try {
             return $this->decode($jwt, $this->keys(), $headers);
         } catch (UnexpectedValueException $e) {
-            if (! str_contains($e->getMessage(), '"kid"')) {
+            // Only an unknown key id asks the hub for its keys again – and only once in a while, so nobody can make an app
+            // hammer the hub with tokens that name a key that does not exist.
+            if (! str_contains($e->getMessage(), '"kid"') || ! Cache::add($this->refreshLockKey(), true, 30)) {
                 throw $e;
             }
 
@@ -82,21 +84,33 @@ class HubTokenVerifier
     private function keys(bool $fresh = false): array
     {
         $cacheKey = 'hub-client:jwks:'.md5(Hub::url());
+        $ttl = (int) config('hub-client.jwks_cache', 3600);
 
         if ($fresh) {
-            Cache::forget($cacheKey);
+            // The old keys stay in the cache until the new ones are there: a hub that is down for a moment must not take them away.
+            $jwks = $this->fetchKeys();
+            Cache::put($cacheKey, $jwks, $ttl);
+        } else {
+            $jwks = Cache::remember($cacheKey, $ttl, fn () => $this->fetchKeys());
         }
 
-        $jwks = Cache::remember($cacheKey, (int) config('hub-client.jwks_cache', 3600), function () {
-            try {
-                $jwksUri = Http::timeout(5)->get(Hub::url('.well-known/openid-configuration'))->throw()->json('jwks_uri');
-
-                return Http::timeout(5)->get($jwksUri)->throw()->json();
-            } catch (Throwable $e) {
-                throw new RuntimeException('Could not load the hub keys: '.$e->getMessage(), previous: $e);
-            }
-        });
-
         return JWK::parseKeySet($jwks, 'RS256');
+    }
+
+    /** @return array<string, mixed> */
+    private function fetchKeys(): array
+    {
+        try {
+            $jwksUri = Http::timeout(5)->get(Hub::url('.well-known/openid-configuration'))->throw()->json('jwks_uri');
+
+            return Http::timeout(5)->get($jwksUri)->throw()->json();
+        } catch (Throwable $e) {
+            throw new RuntimeException('Could not load the hub keys: '.$e->getMessage(), previous: $e);
+        }
+    }
+
+    private function refreshLockKey(): string
+    {
+        return 'hub-client:jwks-refresh:'.md5(Hub::url());
     }
 }

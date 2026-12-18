@@ -332,23 +332,24 @@ Das Paket bringt Route, Prüfung und Middleware mit. **Du musst vier Dinge tun, 
    `https://deine-app/auth/hub/backchannel-logout`). Der Hub liest sie beim nächsten Abruf des Manifests; „Aktualisieren“ auf der App-Seite
    im Hub macht es sofort. Bis dahin steht die App im Hub als „kann nicht vom Hub abgemeldet werden“.
 
-Was das Paket dafür macht – damit du weißt, was passiert, nicht, was du tun musst:
+Was das Paket dafür macht – damit du weisst, was passiert, nicht, was du tun musst:
 
 | Teil | Was |
 |---|---|
-| Route `POST /auth/hub/backchannel-logout` (`hub-client.backchannel_logout`) | **Außerhalb** der `web`-Gruppe: keine Session, kein CSRF-Token. Feld `logout_token`. Antwort `200` mit `Cache-Control: no-store` (auch wenn es die Person hier nicht gibt), `400` bei einem Token, das nicht vom Hub ist, `500` wenn die Sitzungen nicht beendet werden konnten (Migration vergessen – der Hub versucht es dann erneut und zeigt der Person, wo es nicht geklappt hat) |
+| Route `POST /auth/hub/backchannel-logout` (`hub-client.backchannel_logout`) | **Ausserhalb** der `web`-Gruppe: keine Session, kein CSRF-Token. Feld `logout_token`. Antwort `200` mit `Cache-Control: no-store` (auch wenn es die Person hier nicht gibt), `400` bei einem Token, das nicht vom Hub ist, `500` wenn die Sitzungen nicht beendet werden konnten (Migration vergessen – der Hub versucht es dann erneut und zeigt der Person, wo es nicht geklappt hat) |
 | Prüfung (`LogoutTokenVerifier`) | RS256-Signatur mit dem Schlüssel aus der JWKS des Hubs, `typ` = `logout+jwt`, `iss` = Hub, `aud` = `HUB_CLIENT_ID`, `iat` jünger als `logout.backchannel.max_age` (120 s), `exp`, `events` enthält `http://schemas.openid.net/event/backchannel-logout`, kein `nonce`, `sub` vorhanden, `jti` noch nie gesehen |
 | `HubAccounts::endSessions($sub)` | schreibt „abgemeldet um“ in `hub_logged_out_at`, dreht das `remember_token` (Cookie „angemeldet bleiben“ wirkt nicht mehr), löscht bei `SESSION_DRIVER=database` die Zeilen der Person sofort, löst `HubUserLoggedOut` aus. Mehrfach hintereinander ist harmlos |
-| Middleware `hub.session` (`EndLoggedOutSessions`) | in der `web`-Gruppe: eine Sitzung, die vor dem Abmelden begonnen hat, endet bei ihrer nächsten Anfrage; wer sich danach neu anmeldet, behält die neue Sitzung. Der Beginn einer Sitzung wird beim Anmelden vermerkt (`Login`-Event); Sitzungen von vor dem Update haben keinen Vermerk und zählen als alt |
+| Middleware `hub.session` (`EndLoggedOutSessions`) | in der `web`-Gruppe, **direkt nach der Session und vor `auth`** (das Paket setzt sie in Laravels Prioritätsliste, sonst liefe `auth` zuerst): eine Sitzung, die vor dem Abmelden begonnen hat, endet bei ihrer nächsten Anfrage; wer sich danach neu anmeldet, behält die neue Sitzung. Der Beginn einer Sitzung wird beim Anmelden vermerkt (`Login`-Event); Sitzungen von vor dem Update haben keinen Vermerk und zählen als alt |
 | Manifest | `auth.backchannel_logout_uri` steht im Standard-Manifest (nur wenn `HUB_CLIENT_ID` gesetzt ist). Hast du `auth` selbst deklariert, trägt das Paket die Adresse nach, wenn du sie nicht selbst setzt |
 
 Wenn deine App eigene Middleware-Gruppen für angemeldete Seiten hat (nicht `web`), setze `logout.backchannel.push_middleware` auf `false`
 und füge `hub.session` dort ein, **nach** Session und Guard. Für einen anderen Guard: `logout.backchannel.guard`.
 Aus: `HUB_BACKCHANNEL_LOGOUT=false` (dann keine Route, keine Middleware, keine Adresse im Manifest).
-Was nur deine App weiß – API-Tokens widerrufen, Websockets schließen – hängst du an das Event `NothingToDo\HubClient\Events\HubUserLoggedOut`
+Was nur deine App weiss – API-Tokens widerrufen, Websockets schliessen – hängst du an das Event `NothingToDo\HubClient\Events\HubUserLoggedOut`
 (`$event->user`, `$event->sub`).
 
 Die Abmeldung gilt **pro Person**, nicht pro Browser-Sitzung (`sid`): Ein Token ohne `sub` beantwortet die App mit `400`. Der Hub schickt immer `sub`.
+Das Token trägt ausserdem `signed_out_at` (wann sich die Person im Hub abgemeldet hat). Die App merkt sich diese Zeit, nicht die des Aufrufs: Eine Wiederholung, die erst nach Minuten kommt, beendet nur Sitzungen, die vorher begonnen haben.
 
 ### 10. Ohne Hub läuft alles
 
