@@ -123,7 +123,7 @@ Erfolg einer Aktion: `{ "toast": "Gespeichert", "refresh": ["next-tests"] }`.
 
 ### 5. Anmelden mit nothing-to-do hub (1 Min., Stufe 3)
 
-Die Routen sind schon da: `/auth/hub/redirect` (anmelden), `/auth/hub/connect` (verbinden), `/auth/hub/callback`
+Die Routen sind schon da: `/auth/hub/redirect` (anmelden; ab 0.3 mit `?return=/seite`: danach landet die Person dort, der Hub nutzt es für „Öffnen“), `/auth/hub/connect` (verbinden), `/auth/hub/callback`
 (Rückkehr vom Hub) und `POST /auth/hub/disconnect` (trennen). Auf der Login-Seite:
 
 ```blade

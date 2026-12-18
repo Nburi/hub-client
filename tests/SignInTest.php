@@ -22,6 +22,28 @@ class SignInTest extends TestCase
         $this->assertSame('https://voci.example.test/auth/hub/callback', $query['redirect_uri']);
     }
 
+    public function test_redirect_remembers_the_page_the_hub_link_was_for(): void
+    {
+        $user = User::factory()->create(['hub_sub' => '42']);
+
+        $state = $this->startHubLogin('/auth/hub/redirect?return='.rawurlencode('/board?due=1'));
+        $this->assertSame('/board?due=1', session('url.intended'));
+
+        $this->fakeHubLogin($this->hubUserinfo('42'));
+        $this->get("/auth/hub/callback?code=abc&state={$state}")->assertRedirect('/board?due=1');
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_redirect_ignores_a_return_that_is_not_a_path_on_this_app(): void
+    {
+        foreach (['https://evil.example.test/', '//evil.example.test/x', '/\\evil', 'javascript:alert(1)', '', ['/x']] as $bad) {
+            $this->startHubLogin('/auth/hub/redirect?'.http_build_query(['return' => $bad]));
+
+            $this->assertNull(session('url.intended'), json_encode($bad));
+            session()->flush();
+        }
+    }
+
     public function test_callback_signs_in_a_known_hub_account_and_remembers_how(): void
     {
         $user = User::factory()->create(['hub_sub' => '42', 'email' => 'old@example.test']);

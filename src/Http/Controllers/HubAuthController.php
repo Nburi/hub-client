@@ -15,7 +15,7 @@ use Throwable;
 /**
  * "Mit nothing-to-do hub anmelden", "verbinden" and "trennen" (docs/family.md):
  *
- *   GET  /auth/hub/redirect    sign in (guest)
+ *   GET  /auth/hub/redirect    sign in (guest); ?return=/path = where to land afterwards
  *   GET  /auth/hub/connect     connect the hub account to the signed-in account (?return=/einstellungen)
  *   GET  /auth/hub/callback    where the hub sends the person back – for both of the above
  *   POST /auth/hub/disconnect  cut the tie (only with a password of the person's own)
@@ -29,6 +29,12 @@ class HubAuthController
     public function redirect(Request $request): SymfonyRedirect
     {
         $request->session()->put('hub-client.intent', 'login');
+
+        // "Öffnen" in the hub (?return=/board?due=1): after the sign-in the person lands on that page, not on the app's home.
+        // Only a path on this app, like `return` of /connect; the person comes back through the callback's `redirect()->intended()`.
+        if (($return = self::localPath($request->query('return'))) !== null) {
+            $request->session()->put('url.intended', $return);
+        }
 
         return Socialite::driver('nothing-to-do')->setRequest($request)->redirect();
     }
