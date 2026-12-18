@@ -46,6 +46,28 @@
       }
     },
     {
+      "id": "dense-weeks",
+      "type": "agenda",
+      "title": "Dichte Wochen",
+      "description": "Wochen, in denen Prüfungen, Wettkämpfe und feste Fristen eng beieinander liegen",
+      "sizes": [
+        "m",
+        "l"
+      ],
+      "data": {
+        "url": "/api/hub/widgets/dense-weeks",
+        "refresh": 600
+      },
+      "link": "/kalender",
+      "empty": {
+        "text": "Der Kalender schaut: nichts Dichtes in den nächsten 4 Wochen. Wettkämpfe markierst du im Termin mit „Wichtig“.",
+        "action": {
+          "label": "Regel ansehen",
+          "href": "/einstellungen#dichte-wochen"
+        }
+      }
+    },
+    {
       "id": "conflicts",
       "type": "stat",
       "title": "Überschneidungen",
